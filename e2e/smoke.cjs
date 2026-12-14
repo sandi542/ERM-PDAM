@@ -7,8 +7,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-// Jika dijalankan dari terminal IDE yang menyetel ELECTRON_RUN_AS_NODE,
-// require('electron') mengembalikan path binary. Jalankan ulang tanpa env tersebut.
+// Dijalankan dengan node (npm run test:e2e), require('electron') mengembalikan path binary:
+// jalankan Electron sebagai proses anak, lalu hapus folder sementara setelah Electron keluar
+// (Chromium mengunci cache userData selama masih berjalan). Juga menangani ELECTRON_RUN_AS_NODE.
 if (typeof electron === 'string') {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mr-mandiri-e2e-'));
   const env = { ...process.env, MR_E2E_TMP: tmpDir };
@@ -140,33 +141,30 @@ async function runTests(win) {
   console.log('✓ 1. Login admin/admin123 memunculkan jendela Wajib Ganti Password Bawaan');
 
   // ========================================================================
-  // SKENARIO 2: Tolak password bawaan lain (unit123); terima password baru >= 8
+  // SKENARIO 2: Tolak password bawaan lain (review123, 9 karakter agar lolos cek panjang); terima password baru >= 8
   // ========================================================================
   await evalJS(`
     const form = document.querySelector('form');
     const inputs = form.querySelectorAll('input[type="password"]');
     window.__e2e.setValue(inputs[0], 'admin123');
-    window.__e2e.setValue(inputs[1], 'unit123');
-    window.__e2e.setValue(inputs[2], 'unit123');
+    window.__e2e.setValue(inputs[1], 'review123');
+    window.__e2e.setValue(inputs[2], 'review123');
     form.requestSubmit();
     return true;
   `);
 
   await waitFor(
-    () =>
-      evalJS(`
-        const btn = document.querySelector('form button[type="submit"]');
-        return Boolean(btn && !btn.disabled && window.__e2e.hasText('Wajib Ganti Password Bawaan'));
-      `),
-    { label: 'penolakan password bawaan unit123' }
+    () => evalJS(`return window.__e2e.hasText('tidak boleh sama dengan password bawaan');`),
+    { label: 'pesan penolakan password bawaan review123' }
   );
 
-  // Pastikan admin belum berganti ke PBKDF2
+  // Tunggu lewat debounce autosave (250ms), lalu pastikan admin belum berganti ke PBKDF2
+  await sleep(600);
   const dataAfterRejected = readDataJson();
   const adminRejected = dataAfterRejected?.users?.find((u) => u.username === 'admin');
   assert.ok(
     !adminRejected?.passwordHash?.startsWith('pbkdf2$'),
-    'Password bawaan unit123 seharusnya ditolak'
+    'Password bawaan review123 seharusnya ditolak'
   );
 
   const newAdminPass = 'AdminBaru#2026';

@@ -7,7 +7,7 @@ npm install
 npm run dev            # browser, data hanya di localStorage
 npm run lint           # oxlint src electron
 npm test               # vitest run
-npm run test:e2e       # build lalu jalankan tes E2E Electron (e2e/smoke.cjs) di folder sementara
+npm run test:e2e       # build lalu jalankan tes E2E Electron (e2e/smoke.cjs) di folder sementara (dihapus otomatis)
 npm run build          # build Vite ke dist/
 npm run electron:test  # build lalu buka Electron
 npm run electron:exe   # installer NSIS ke release/
