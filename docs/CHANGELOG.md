@@ -22,7 +22,7 @@ Format: terbaru di atas. Versi aplikasi tetap `2.0.1` (lihat `package.json`) sam
 - `App.jsx` dipecah dari ~1400 menjadi ~510 baris: logika dipindah ke hooks di `src/hooks/` (`useAuth`, `useRiskActions`, `useSettingsActions`, dst.), perhitungan dasbor ke `src/utils/metrics.js`. (`c5409c3`)
 - `SettingsView.jsx` dipecah menjadi sub-tab di `src/components/views/settings/`. Akibatnya: isian form yang belum disimpan di Pengaturan ter-reset saat pindah sub-tab. (`c5409c3`)
 - Tes Vitest (`npm test`) untuk perhitungan risiko, metrik dasbor, impor massal, dan hash password. (`4b15726`, `6cd50e8`)
-- Tes E2E Electron (`npm run test:e2e`, `e2e/smoke.cjs`) tanpa dependensi baru: menguji alur login, wajib ganti password bawaan, hash `pbkdf2$`, navigasi semua menu sidebar tanpa error console, simpan risiko ke `data.json`, dan validasi panjang password tambah akun pada folder sementara terisolasi.
+- Tes E2E Electron (`npm run test:e2e`, `e2e/smoke.cjs`, 13 skenario) tanpa dependensi baru: menguji alur login, wajib ganti password bawaan, hash `pbkdf2$`, navigasi semua menu sidebar tanpa error console, simpan risiko ke `data.json`, validasi panjang password tambah akun, audit trail, backup folder kedua & UNC offline, ekspor Excel riwayat audit, simpan PDF (`%PDF`), ekspor Excel Kertas Kerja MR (4 sheet), serta backup & restore JSON (termasuk penolakan file tidak valid) pada folder sementara terisolasi.
 - Lint oxlint (`npm run lint`). (`03fd674`)
 
 ### Bersih-bersih

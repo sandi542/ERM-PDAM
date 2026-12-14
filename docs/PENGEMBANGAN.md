@@ -28,8 +28,7 @@ Lingkungan yang dipakai: Windows, Node 26, React 19, Vite 8, Tailwind v4, Electr
 ## Pengujian
 
 - Unit test: `src/utils/*.test.js`, `src/constants/defaults.test.js`, `electron/backupUtils.test.js` (`npm test`).
-- Tes E2E Electron: `e2e/smoke.cjs` (`npm run test:e2e`). Menjalankan build Vite lalu membuka Electron dengan `app.setPath('documents', tmp)` dan `app.setPath('userData', tmp)` di folder sementara (dihapus saat selesai, data asli aman). Menguji: login & modal wajib ganti password bawaan, penolakan password bawaan & migrasi hash `pbkdf2$`, login gagal/berhasil, navigasi semua menu sidebar tanpa error console, tambah risiko tersimpan ke `data.json`, validasi tambah akun (7 vs 8 karakter), audit trail, backup ke folder kedua (validasi path, Backup sekarang, dan penanganan folder offline), penyimpanan tetap cepat saat folder jaringan tak terjangkau (khusus Windows), serta ekspor Excel riwayat perubahan risiko (`.xlsx`). Durasi run bervariasi 10–35 detik karena proses Electron menunggu timeout jaringan sebelum keluar.
-- Belum diuji otomatis: simpan PDF, export Excel Kertas Kerja MR (4 sheet), restore JSON.
+- Tes E2E Electron: `e2e/smoke.cjs` (`npm run test:e2e`, 13 skenario). Menjalankan build Vite lalu membuka Electron dengan `app.setPath('documents', tmp)` dan `app.setPath('userData', tmp)` di folder sementara (dihapus saat selesai, data asli aman). Menguji: login & modal wajib ganti password bawaan, penolakan password bawaan & migrasi hash `pbkdf2$`, login gagal/berhasil, navigasi semua menu sidebar tanpa error console, tambah risiko tersimpan ke `data.json`, validasi tambah akun (7 vs 8 karakter), audit trail, backup ke folder kedua (validasi path, Backup sekarang, dan penanganan folder offline), penyimpanan tetap cepat saat folder jaringan tak terjangkau (khusus Windows), ekspor Excel riwayat perubahan risiko (`.xlsx`), simpan PDF (`%PDF`), ekspor Excel Kertas Kerja MR (4 sheet), serta backup & restore JSON (termasuk riwayat restore dan penolakan file tidak valid). Durasi run bervariasi 10–35 detik karena proses Electron menunggu timeout jaringan sebelum keluar.
 
 ## Peringatan lint yang diketahui (tidak memblokir)
 
@@ -41,8 +40,7 @@ Lingkungan yang dipakai: Windows, Node 26, React 19, Vite 8, Tailwind v4, Electr
 ## Backlog / ide
 
 Prioritas kira-kira dari atas:
-1. Tes E2E untuk simpan PDF, ekspor Excel Kertas Kerja MR (4 sheet), dan restore JSON.
-2. Bereskan 4 peringatan lint yang diketahui.
-3. Opsional: wajib ganti password yang lebih pendek dari 8 karakter saat login.
+1. Bereskan 4 peringatan lint yang diketahui.
+2. Opsional: wajib ganti password yang lebih pendek dari 8 karakter saat login.
 
 Tidak direncanakan (keputusan pemilik, 2026-12-14): code signing + auto-update installer, dan multi-pengguna bersamaan (server/DB). Jangan diusulkan atau dikerjakan tanpa diminta.

@@ -26,7 +26,7 @@ if (typeof electron === 'string') {
   process.exit(res.status ?? 1);
 }
 
-const { app, BrowserWindow } = electron;
+const { app, BrowserWindow, dialog } = electron;
 const assert = require('node:assert/strict');
 
 const distIndex = path.join(__dirname, '../dist/index.html');
@@ -748,6 +748,317 @@ async function runTests(win) {
     'Kolom Waktu di Excel harus jam lokal, bukan UTC'
   );
   console.log('✓ 10. Ekspor Riwayat Perubahan Risiko ke Excel (.xlsx) valid, lengkap, dan jam lokal benar');
+
+  // Helper tangkap unduhan file ke folder sementara
+  const captureDownload = async (savePath, triggerFn) => {
+    let state = null;
+    let filename = '';
+    win.webContents.session.once('will-download', (_event, item) => {
+      filename = item.getFilename();
+      item.setSavePath(savePath);
+      item.once('done', (_e, s) => {
+        state = s;
+      });
+    });
+    await triggerFn();
+    await waitFor(() => state === 'completed' && fs.existsSync(savePath), {
+      label: `unduhan ${path.basename(savePath)} selesai`,
+    });
+    return { savePath, filename };
+  };
+
+  // Tutup modal Riwayat Perubahan dari skenario 10
+  await evalJS(`
+    const dlg = document.querySelector('[role="dialog"]');
+    const closeBtn = dlg && dlg.querySelector('button[aria-label="Tutup"]');
+    if (closeBtn) closeBtn.click();
+    return true;
+  `);
+  await waitFor(() => evalJS(`return !document.querySelector('[role="dialog"]');`), {
+    label: 'modal Riwayat Perubahan tertutup',
+  });
+
+  // ========================================================================
+  // SKENARIO 11: Simpan PDF
+  // ========================================================================
+  await evalJS(`
+    const header = document.querySelector('header');
+    const btn = Array.from(header.querySelectorAll('button')).find(
+      (b) => b.textContent && b.textContent.trim().includes('Cetak PDF')
+    );
+    if (!btn) throw new Error('Tombol Cetak PDF di header tidak ditemukan');
+    btn.click();
+    return true;
+  `);
+  await waitFor(() => evalJS(`return window.__e2e.hasText('Ekspor & Cetak PDF');`), {
+    label: 'modal Ekspor & Cetak PDF',
+  });
+
+  await evalJS(`
+    const btn = window.__e2e.findButtonByText('Pratinjau & Cetak PDF');
+    if (!btn) throw new Error('Tombol Pratinjau & Cetak PDF tidak ditemukan');
+    btn.click();
+    return true;
+  `);
+  await waitFor(() => evalJS(`return window.__e2e.hasText('Kembali ke Aplikasi');`), {
+    label: 'halaman Pratinjau Cetak PDF',
+  });
+
+  const pdfPath = path.join(tmpDir, 'risk-register-e2e.pdf');
+  const origShowSaveDialog = dialog.showSaveDialog;
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: pdfPath });
+  try {
+    await evalJS(`
+      const btn = window.__e2e.findButtonByText('Simpan PDF');
+      if (!btn) throw new Error('Tombol Simpan PDF tidak ditemukan');
+      btn.click();
+      return true;
+    `);
+    await waitFor(() => fs.existsSync(pdfPath) && fs.statSync(pdfPath).size > 0, {
+      label: 'file PDF selesai disimpan',
+    });
+  } finally {
+    dialog.showSaveDialog = origShowSaveDialog;
+  }
+
+  const pdfBytes = fs.readFileSync(pdfPath);
+  assert.equal(pdfBytes.subarray(0, 4).toString('ascii'), '%PDF', 'File PDF harus diawali %PDF');
+  assert.ok(
+    pdfBytes.length > 10 * 1024,
+    `Ukuran file PDF terlalu kecil (${pdfBytes.length} byte, minimal > 10 KB)`
+  );
+
+  await evalJS(`
+    const btn = window.__e2e.findButtonByText('Kembali ke Aplikasi');
+    if (!btn) throw new Error('Tombol Kembali ke Aplikasi tidak ditemukan');
+    btn.click();
+    return true;
+  `);
+  await waitFor(() => evalJS(`return Boolean(document.querySelector('aside'));`), {
+    label: 'kembali ke aplikasi dari pratinjau PDF',
+  });
+  console.log(`✓ 11. Simpan PDF berhasil (%PDF, ${Math.round(pdfBytes.length / 1024)} KB)`);
+
+  // ========================================================================
+  // SKENARIO 12: Ekspor Excel 4 sheet (Kertas Kerja MR)
+  // ========================================================================
+  const excel4Path = path.join(tmpDir, 'kertas-kerja-4sheet.xlsx');
+  await captureDownload(excel4Path, () =>
+    evalJS(`
+      const header = document.querySelector('header');
+      const btn = Array.from(header.querySelectorAll('button')).find(
+        (b) => b.textContent && b.textContent.trim().includes('Ekspor Excel')
+      );
+      if (!btn) throw new Error('Tombol Ekspor Excel di header tidak ditemukan');
+      btn.click();
+      return true;
+    `)
+  );
+
+  const wb4 = new ExcelJS.Workbook();
+  await wb4.xlsx.readFile(excel4Path);
+  const sheetNames = wb4.worksheets.map((s) => s.name);
+  for (const expectedName of [
+    'Checklist_Infrastruktur',
+    'Risk_Register',
+    'Kejadian_Risiko',
+    'Parameter_Matriks',
+  ]) {
+    assert.ok(sheetNames.includes(expectedName), `Sheet ${expectedName} harus ada di Excel 4 sheet`);
+  }
+
+  const currentDataForExcel = readDataJson();
+  const activeWsForExcel = currentDataForExcel.workspaces.find(
+    (w) => w.id === currentDataForExcel.activeWorkspaceId
+  );
+  const wsRisk = wb4.getWorksheet('Risk_Register');
+  const riskCodesInExcel = [];
+  for (let r = 5; r <= wsRisk.rowCount; r++) {
+    const code = wsRisk.getRow(r).getCell(1).value;
+    if (code) riskCodesInExcel.push(String(code));
+  }
+  assert.equal(
+    riskCodesInExcel.length,
+    activeWsForExcel.risks.length,
+    'Jumlah baris data Risk_Register harus sama dengan jumlah risiko di data.json'
+  );
+  assert.ok(
+    riskCodesInExcel.includes(savedRisk.code),
+    `Kode risiko ${savedRisk.code} dari skenario 5 harus ada di sheet Risk_Register`
+  );
+  console.log(`✓ 12. Ekspor Excel 4 sheet valid (${riskCodesInExcel.length} baris risiko)`);
+
+  // ========================================================================
+  // SKENARIO 13: Backup & Restore JSON (termasuk uji file tidak valid)
+  // ========================================================================
+  // 13a. Backup JSON
+  const backupPath = path.join(tmpDir, 'backup-e2e.json');
+  await captureDownload(backupPath, () =>
+    evalJS(`
+      const btn = document.querySelector('header button[title="Backup JSON"]');
+      if (!btn) throw new Error('Tombol Backup JSON tidak ditemukan');
+      btn.click();
+      return true;
+    `)
+  );
+
+  const backupJsonStr = fs.readFileSync(backupPath, 'utf8');
+  const backupObj = JSON.parse(backupJsonStr);
+  for (const key of ['profile', 'settings', 'checklists', 'risks', 'auditLog', 'users']) {
+    assert.ok(key in backupObj, `Backup JSON harus memiliki field "${key}"`);
+  }
+  assert.ok(Array.isArray(backupObj.risks) && backupObj.risks.some((r) => r.id === savedRisk.id));
+  assert.ok(Array.isArray(backupObj.auditLog) && backupObj.auditLog.length > 0);
+  const picBeforeRestore = backupObj.profile.picName;
+  const auditIdsBeforeRestore = backupObj.auditLog.map((e) => e.id);
+
+  // 13b. Ubah data: hapus 1 risiko (savedRisk) lewat UI + ubah nama PIC di Profil
+  await evalJS(`
+    const btn = Array.from(document.querySelectorAll('aside button')).find(
+      (b) => b.textContent && b.textContent.trim().startsWith('Risk Register')
+    );
+    if (!btn) throw new Error('Menu Risk Register tidak ditemukan');
+    btn.click();
+    return true;
+  `);
+  await waitFor(() => evalJS(`return window.__e2e.hasText(${JSON.stringify(savedRisk.code)});`), {
+    label: 'baris risiko di Risk Register sebelum dihapus',
+  });
+
+  await evalJS(`
+    const row = Array.from(document.querySelectorAll('tr')).find((tr) =>
+      tr.innerText.includes(${JSON.stringify(savedRisk.code)})
+    );
+    const delBtn = row && row.querySelector('button[title="Hapus risiko"]');
+    if (!delBtn) throw new Error('Tombol Hapus risiko tidak ditemukan');
+    delBtn.click();
+    return true;
+  `);
+  await waitFor(
+    () => evalJS(`return window.__e2e.hasText(${JSON.stringify(`Hapus Risiko ${savedRisk.code}?`)});`),
+    { label: 'dialog konfirmasi hapus risiko' }
+  );
+  await evalJS(`
+    const btn = window.__e2e.findButtonByText('Hapus Risiko');
+    if (!btn) throw new Error('Tombol konfirmasi Hapus Risiko tidak ditemukan');
+    btn.click();
+    return true;
+  `);
+
+  await evalJS(`
+    const btn = Array.from(document.querySelectorAll('aside button')).find(
+      (b) => b.textContent && b.textContent.trim().startsWith('Profil & Konteks')
+    );
+    btn.click();
+    return true;
+  `);
+  await waitFor(() => evalJS(`return window.__e2e.hasText('Identitas Entitas');`), {
+    label: 'halaman Profil untuk ubah PIC sebelum restore',
+  });
+
+  const tempPic = 'PIC Sementara Sebelum Restore';
+  await evalJS(`
+    const inputs = document.querySelectorAll('main input[type="text"]');
+    window.__e2e.setValue(inputs[2], ${JSON.stringify(tempPic)});
+    return true;
+  `);
+
+  await waitFor(
+    () => {
+      const d = readDataJson();
+      const ws = d?.workspaces?.find((w) => w.id === d.activeWorkspaceId);
+      return (
+        ws &&
+        ws.profile.picName === tempPic &&
+        !ws.risks.some((r) => r.id === savedRisk.id)
+      );
+    },
+    { label: 'penghapusan risiko & perubahan PIC tersimpan di data.json' }
+  );
+
+  // Helper kirim file ke <input type="file" accept=".json"> lewat DataTransfer
+  const dispatchRestoreFile = (content, fileName = 'backup.json') =>
+    evalJS(`
+      const input = document.querySelector('input[type="file"][accept=".json"]');
+      if (!input) throw new Error('Input file restore JSON tidak ditemukan');
+      const dt = new DataTransfer();
+      dt.items.add(new File([${JSON.stringify(content)}], ${JSON.stringify(fileName)}, { type: 'application/json' }));
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    `);
+
+  // 13c. Restore dari file backup (a)
+  await dispatchRestoreFile(backupJsonStr, 'backup-e2e.json');
+
+  const dataAfterRestore = await waitFor(
+    () => {
+      const d = readDataJson();
+      const ws = d?.workspaces?.find((w) => w.id === d.activeWorkspaceId);
+      return ws &&
+        ws.profile.picName === picBeforeRestore &&
+        ws.risks.some((r) => r.id === savedRisk.id)
+        ? d
+        : null;
+    },
+    { label: 'data.json kembali sesuai backup setelah restore' }
+  );
+
+  // Admin tetap login (tidak terlempar ke halaman login)
+  const stillLoggedIn = await evalJS(
+    `return Boolean(document.querySelector('aside')) && !window.__e2e.hasText('Masuk ke Aplikasi');`
+  );
+  assert.equal(stillLoggedIn, true, 'Admin harus tetap login setelah restore JSON');
+
+  // Riwayat dari backup ada, dan entri baru akibat restore tercatat di atasnya
+  const restoredWs = dataAfterRestore.workspaces.find(
+    (w) => w.id === dataAfterRestore.activeWorkspaceId
+  );
+  const restoredAuditIds = (restoredWs.auditLog || []).map((e) => e.id);
+  for (const oldId of auditIdsBeforeRestore) {
+    assert.ok(restoredAuditIds.includes(oldId), `Entri audit backup ${oldId} harus tetap ada`);
+  }
+  assert.ok(
+    restoredWs.auditLog.length > auditIdsBeforeRestore.length,
+    'Entri baru akibat restore harus tercatat di atas riwayat backup'
+  );
+  const newestAudit = restoredWs.auditLog[restoredWs.auditLog.length - 1];
+  assert.equal(
+    newestAudit.riskId,
+    savedRisk.id,
+    'Entri audit terbaru pasca restore harus mencatat risiko yang dipulihkan'
+  );
+
+  // 13d. Restore file bukan JSON valid & JSON tanpa field "risks"
+  const rawBeforeInvalid = fs.readFileSync(dataFilePath, 'utf8');
+
+  await dispatchRestoreFile('{ bukan json valid', 'rusak.json');
+  await waitFor(() => evalJS(`return window.__e2e.hasText('Gagal membaca file JSON');`), {
+    label: 'pesan error untuk file bukan JSON valid',
+  });
+  await sleep(450);
+  assert.equal(
+    fs.readFileSync(dataFilePath, 'utf8'),
+    rawBeforeInvalid,
+    'data.json tidak boleh berubah saat restore file bukan JSON valid'
+  );
+
+  const missingRisksJson = JSON.stringify({
+    profile: backupObj.profile,
+    checklists: backupObj.checklists,
+  });
+  await dispatchRestoreFile(missingRisksJson, 'tanpa-risks.json');
+  await waitFor(
+    () => evalJS(`return window.__e2e.hasText('Format file backup JSON tidak valid');`),
+    { label: 'pesan error untuk JSON tanpa field risks' }
+  );
+  await sleep(450);
+  assert.equal(
+    fs.readFileSync(dataFilePath, 'utf8'),
+    rawBeforeInvalid,
+    'data.json tidak boleh berubah saat restore JSON tanpa field risks'
+  );
+  console.log('✓ 13. Backup & Restore JSON lulus (termasuk audit restore & penolakan file tidak valid)');
 
   assert.equal(
     consoleErrors.length,
