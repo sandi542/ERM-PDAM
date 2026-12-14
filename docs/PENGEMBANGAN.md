@@ -41,5 +41,8 @@ Lingkungan yang dipakai: Windows, Node 26, React 19, Vite 8, Tailwind v4, Electr
 ## Backlog / ide
 
 Prioritas kira-kira dari atas:
-1. Code signing + auto-update installer.
-2. Multi-pengguna bersamaan (butuh server/DB — perubahan arsitektur besar).
+1. Tes E2E untuk simpan PDF, ekspor Excel Kertas Kerja MR (4 sheet), dan restore JSON.
+2. Bereskan 4 peringatan lint yang diketahui.
+3. Opsional: wajib ganti password yang lebih pendek dari 8 karakter saat login.
+
+Tidak direncanakan (keputusan pemilik, 2026-12-14): code signing + auto-update installer, dan multi-pengguna bersamaan (server/DB). Jangan diusulkan atau dikerjakan tanpa diminta.
