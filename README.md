@@ -23,6 +23,8 @@ Akun bawaan lain ada di `src/constants/defaults.js`. Akun yang masih memakai pas
 
 Di aplikasi desktop, data tersimpan otomatis ke `Documents\MR Mandiri\data.json`. Setiap hari salinan pertama disimpan ke `Documents\MR Mandiri\backup\data-YYYY-MM-DD.json` (30 hari terakhir). Untuk memulihkan, salin file backup menjadi `data.json` saat aplikasi tertutup.
 
+Admin juga dapat mengaktifkan **Backup ke Folder Kedua** (misalnya folder OneDrive, folder jaringan, atau flashdisk) melalui **Pengaturan → Bobot Checklist & Data**. Salinan harian otomatis ditulis ke `<folder>\MR Mandiri Backup\data-YYYY-MM-DD.json` (30 hari terakhir), dan tombol **Backup sekarang** menyalin kondisi `data.json` saat ini langsung ke folder tersebut. Konfigurasi path disimpan khusus per komputer di `%APPDATA%\aplikasi-mr\config.json` (tidak ikut dalam `data.json`). Untuk memulihkan data dari folder kedua: tutup aplikasi, salin file `data-YYYY-MM-DD.json` terbaru dari `<folder>\MR Mandiri Backup\` ke `Documents\MR Mandiri\data.json`, lalu buka kembali aplikasi.
+
 Data juga tetap disalin ke `localStorage`. Saat file belum ada (pertama kali update dari versi lama), data lama dari `localStorage` dipakai lalu otomatis ditulis ke file. Pada `npm run dev` (browser) hanya `localStorage` yang dipakai.
 
 ## Struktur

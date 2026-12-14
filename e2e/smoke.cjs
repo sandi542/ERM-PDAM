@@ -461,6 +461,139 @@ async function runTests(win) {
   );
   console.log('✓ 7. Audit trail mencatat risiko baru, menggabungkan ketikan, dan tampil di modal Riwayat');
 
+  // Tutup modal Riwayat Perubahan sebelum lanjut ke Skenario 8
+  await evalJS(`
+    const dlg = document.querySelector('[role="dialog"]');
+    const closeBtn = dlg && Array.from(dlg.querySelectorAll('button')).find(
+      (b) => b.textContent && b.textContent.trim() === 'Tutup'
+    );
+    if (closeBtn) closeBtn.click();
+    return true;
+  `);
+
+  // ========================================================================
+  // SKENARIO 8: Backup ke folder kedua (validasi path, Backup sekarang, offline error)
+  // ========================================================================
+  const primaryDir = path.join(tmpDocuments, 'MR Mandiri');
+  const invalidNonExist = path.join(tmpDir, 'folder-tidak-ada');
+  const invalidInsidePrimary = path.join(primaryDir, 'backup');
+
+  const rejectRelative = await evalJS(
+    `return window.electronAPI.setSecondaryBackupPath('backup/relatif');`
+  );
+  assert.equal(rejectRelative.success, false, 'Path relatif harus ditolak');
+
+  const rejectMissing = await evalJS(
+    `return window.electronAPI.setSecondaryBackupPath(${JSON.stringify(invalidNonExist)});`
+  );
+  assert.equal(rejectMissing.success, false, 'Path tidak ada harus ditolak');
+
+  const rejectPrimary = await evalJS(
+    `return window.electronAPI.setSecondaryBackupPath(${JSON.stringify(invalidInsidePrimary)});`
+  );
+  assert.equal(rejectPrimary.success, false, 'Path di dalam Documents\\MR Mandiri harus ditolak');
+
+  // Atur folder kedua yang valid lewat IPC
+  const tmpSecondary = path.join(tmpDir, 'secondary-backup');
+  fs.mkdirSync(tmpSecondary, { recursive: true });
+  const setOk = await evalJS(
+    `return window.electronAPI.setSecondaryBackupPath(${JSON.stringify(tmpSecondary)});`
+  );
+  assert.equal(setOk.success, true, 'Folder kedua valid harus diterima');
+
+  // Buka Pengaturan -> Bobot Checklist & Data -> klik "Backup sekarang"
+  await evalJS(`
+    const btn = Array.from(document.querySelectorAll('aside button')).find(
+      (b) => b.textContent && b.textContent.trim().startsWith('Pengaturan')
+    );
+    btn.click();
+    return true;
+  `);
+  await waitFor(() => evalJS(`return window.__e2e.hasText('Bobot Checklist & Data');`), {
+    label: 'tab Pengaturan untuk backup kedua',
+  });
+  await evalJS(`
+    const btn = window.__e2e.findButtonByText('Bobot Checklist & Data');
+    if (!btn) throw new Error('Sub-tab Bobot Checklist & Data tidak ditemukan');
+    btn.click();
+    return true;
+  `);
+  await waitFor(() => evalJS(`return window.__e2e.hasText('Backup ke Folder Kedua');`), {
+    label: 'kartu Backup ke Folder Kedua',
+  });
+
+  await evalJS(`
+    const btn = window.__e2e.findButtonByText('Backup sekarang');
+    if (!btn) throw new Error('Tombol Backup sekarang tidak ditemukan');
+    btn.click();
+    return true;
+  `);
+
+  const today = new Date().toLocaleDateString('sv-SE');
+  const secondaryFile = path.join(tmpSecondary, 'MR Mandiri Backup', `data-${today}.json`);
+  await waitFor(() => fs.existsSync(secondaryFile), {
+    label: 'file backup harian di folder kedua',
+  });
+
+  assert.equal(
+    fs.readFileSync(secondaryFile, 'utf8'),
+    fs.readFileSync(dataFilePath, 'utf8'),
+    'Isi file backup kedua harus sama persis dengan data.json'
+  );
+  const cfgAfterSuccess = await evalJS(`return window.electronAPI.getSecondaryBackupConfig();`);
+  assert.ok(cfgAfterSuccess.lastSuccessAt, 'lastSuccessAt harus tercatat');
+  assert.equal(cfgAfterSuccess.lastError, null, 'lastError harus null saat berhasil');
+
+  // Simulasikan folder kedua tidak ada (flashdisk dicabut / jaringan offline), lalu ubah data
+  const tmpOffline = path.join(tmpDir, 'offline-drive');
+  fs.mkdirSync(tmpOffline, { recursive: true });
+  const setOffline = await evalJS(
+    `return window.electronAPI.setSecondaryBackupPath(${JSON.stringify(tmpOffline)});`
+  );
+  assert.equal(setOffline.success, true, 'Folder offline sementara harus diterima sebelum dihapus');
+  fs.rmSync(tmpOffline, { recursive: true, force: true });
+
+  // Ubah data di Profil & Konteks agar memicu autosave data.json
+  await evalJS(`
+    const btn = Array.from(document.querySelectorAll('aside button')).find(
+      (b) => b.textContent && b.textContent.trim().startsWith('Profil & Konteks')
+    );
+    btn.click();
+    return true;
+  `);
+  await waitFor(() => evalJS(`return window.__e2e.hasText('Identitas Entitas');`), {
+    label: 'halaman Profil & Konteks',
+  });
+
+  const updatedPic = 'Direktur Uji Backup Offline';
+  await evalJS(`
+    const inputs = document.querySelectorAll('main input[type="text"]');
+    const picInput = inputs[2];
+    window.__e2e.setValue(picInput, ${JSON.stringify(updatedPic)});
+    return true;
+  `);
+
+  // Pastikan data.json utama tetap tersimpan meskipun folder kedua offline
+  await waitFor(
+    () => {
+      const d = readDataJson();
+      const ws = d?.workspaces?.find((w) => w.id === d.activeWorkspaceId);
+      return ws?.profile?.picName === updatedPic;
+    },
+    { label: 'data.json tetap tersimpan saat folder kedua tidak ada' }
+  );
+
+  // Pastikan status di config.json mencatat error backup kedua
+  const cfgAfterError = await waitFor(
+    async () => {
+      const c = await evalJS(`return window.electronAPI.getSecondaryBackupConfig();`);
+      return c && c.lastError && c.lastErrorAt ? c : null;
+    },
+    { label: 'status error backup kedua tercatat di config.json' }
+  );
+  assert.ok(cfgAfterError.lastError, 'lastError harus terisi saat folder kedua tidak ada');
+  console.log('✓ 8. Backup folder kedua: validasi path, Backup sekarang, dan penanganan folder offline lulus');
+
   assert.equal(
     consoleErrors.length,
     0,

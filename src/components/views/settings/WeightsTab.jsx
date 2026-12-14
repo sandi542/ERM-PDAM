@@ -1,6 +1,7 @@
 import React from 'react';
 import { RotateCcw, FolderPlus } from 'lucide-react';
 import { APP_NAME, APP_VERSION } from '../../../constants/defaults';
+import SecondaryBackupCard from './SecondaryBackupCard';
 
 export default function WeightsTab({
   settings,
@@ -75,6 +76,9 @@ export default function WeightsTab({
           </button>
         </div>
       </div>
+
+      {/* Backup ke Folder Kedua (khusus Electron) */}
+      <SecondaryBackupCard />
 
       {/* Informasi Versi Aplikasi */}
       <div className="lg:col-span-2 ui-card p-6 space-y-3">

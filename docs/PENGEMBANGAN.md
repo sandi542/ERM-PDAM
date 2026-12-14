@@ -27,8 +27,8 @@ Lingkungan yang dipakai: Windows, Node 26, React 19, Vite 8, Tailwind v4, Electr
 
 ## Pengujian
 
-- Unit test: `src/utils/*.test.js`, `src/constants/defaults.test.js` (`npm test`).
-- Tes E2E Electron: `e2e/smoke.cjs` (`npm run test:e2e`). Menjalankan build Vite lalu membuka Electron dengan `app.setPath('documents', tmp)` dan `app.setPath('userData', tmp)` di folder sementara (dihapus saat selesai, data asli aman). Menguji: login & modal wajib ganti password bawaan, penolakan password bawaan & migrasi hash `pbkdf2$`, login gagal/berhasil, navigasi semua menu sidebar tanpa error console, tambah risiko tersimpan ke `data.json`, validasi tambah akun (7 vs 8 karakter), serta audit trail (risiko baru tercatat, ketikan Catatan Reviu digabung, tampil di modal Riwayat).
+- Unit test: `src/utils/*.test.js`, `src/constants/defaults.test.js`, `electron/backupUtils.test.js` (`npm test`).
+- Tes E2E Electron: `e2e/smoke.cjs` (`npm run test:e2e`). Menjalankan build Vite lalu membuka Electron dengan `app.setPath('documents', tmp)` dan `app.setPath('userData', tmp)` di folder sementara (dihapus saat selesai, data asli aman). Menguji: login & modal wajib ganti password bawaan, penolakan password bawaan & migrasi hash `pbkdf2$`, login gagal/berhasil, navigasi semua menu sidebar tanpa error console, tambah risiko tersimpan ke `data.json`, validasi tambah akun (7 vs 8 karakter), audit trail, serta backup ke folder kedua (validasi path, Backup sekarang, dan penanganan folder offline).
 - Belum diuji otomatis: simpan PDF, export Excel, restore JSON.
 
 ## Peringatan lint yang diketahui (tidak memblokir)
@@ -41,6 +41,5 @@ Lingkungan yang dipakai: Windows, Node 26, React 19, Vite 8, Tailwind v4, Electr
 ## Backlog / ide
 
 Prioritas kira-kira dari atas:
-1. Backup ke folder lain (jaringan/OneDrive).
-2. Code signing + auto-update installer.
-3. Multi-pengguna bersamaan (butuh server/DB — perubahan arsitektur besar).
+1. Code signing + auto-update installer.
+2. Multi-pengguna bersamaan (butuh server/DB — perubahan arsitektur besar).

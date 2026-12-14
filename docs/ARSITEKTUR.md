@@ -6,7 +6,7 @@ Aplikasi manajemen risiko (ERM) offline untuk PDAM/Perumda Air Minum. Satu prose
 
 | Lapisan | Lokasi | Isi |
 |---|---|---|
-| Proses utama Electron | `electron/main.cjs` | Jendela, simpan/muat `data.json`, backup harian, simpan PDF |
+| Proses utama Electron | `electron/main.cjs`, `electron/backupUtils.cjs` | Jendela, simpan/muat `data.json`, backup harian & folder kedua, `config.json`, simpan PDF |
 | Jembatan | `electron/preload.cjs` | `window.electronAPI` (contextIsolation aktif, nodeIntegration mati) |
 | State & penyimpanan | `src/hooks/useAppStorage.js` | Muat data awal, autosave debounce 250 ms, flush saat jendela ditutup |
 | Logika fitur | `src/hooks/use*.js` | Handler per fitur; dipanggil dari `App.jsx` |
@@ -24,13 +24,18 @@ Aplikasi manajemen risiko (ERM) offline untuk PDAM/Perumda Air Minum. Satu prose
 | `saveData(json)` | `data-save` | async | `{ success, error }`; validasi string non-kosong & JSON valid |
 | `saveDataSync(json)` | `data-save-sync` | sync | Dipakai saat `beforeunload` |
 | `savePdf(opts)` | `save-pdf` | async | Cetak halaman ke PDF lewat dialog simpan |
+| `getSecondaryBackupConfig()` | `secondary-backup-get` | async | Baca `{ path, lastSuccessAt, lastError, lastErrorAt }` dari `config.json` |
+| `chooseSecondaryBackupFolder()` | `secondary-backup-choose` | async | Buka dialog pilih folder, validasi di main, simpan ke `config.json` |
+| `setSecondaryBackupPath(path)` | `secondary-backup-set` | async | Atur/nonaktifkan (`null`) path backup kedua dengan validasi di main |
+| `runSecondaryBackupNow()` | `secondary-backup-now` | async | Salin `data.json` sekarang ke folder kedua (menimpa file hari ini) |
 
 Di `npm run dev` (browser) `window.electronAPI` tidak ada; semua pemanggilan memakai `?.` dan data hanya di `localStorage`.
 
 ## Penyimpanan
 
 - File: `Documents\MR Mandiri\data.json`, tulis atomik (`.tmp` → rename).
-- Backup: `Documents\MR Mandiri\backup\data-YYYY-MM-DD.json`, satu per hari (salinan sebelum simpan pertama hari itu), 30 terbaru dipertahankan.
+- Backup lokal: `Documents\MR Mandiri\backup\data-YYYY-MM-DD.json`, satu per hari (salinan sebelum simpan pertama hari itu), 30 terbaru dipertahankan.
+- Backup folder kedua (opsional, khusus komputer lokal): konfigurasi disimpan di `app.getPath('userData')/config.json` (`{ secondaryBackup: { path, lastSuccessAt, lastError, lastErrorAt } }`), tidak ikut `data.json`. File disalin atomik ke `<folder>\MR Mandiri Backup\data-YYYY-MM-DD.json` (30 terbaru) secara asynchronous di latar belakang agar tidak menghambat/menggagalkan simpan utama bila folder jaringan/flashdisk offline.
 - Juga disalin ke `localStorage['mr_mandiri_workspaces_v5']`.
 - Urutan muat: `data.json` → `localStorage` v5 → migrasi dari kunci lama `mr_mandiri_offline_v4` / `_v3` → data bawaan. Sumber rusak dilewati, tidak ditimpa.
 - Sesi login: `localStorage['mr_mandiri_session_v4']` berisi ID user.
