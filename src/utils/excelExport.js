@@ -1,5 +1,6 @@
 import { DEFAULT_RISK_CODE_CONFIG, DEFAULT_SETTINGS, MATRIX_PRESETS } from '../constants/defaults';
 import { formatRiskCode, getMatrixScore, getRiskLevel } from './riskHelpers';
+import { buildAuditExportRows } from './auditLog';
 
 const THIN_BORDER = {
   top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
@@ -580,6 +581,121 @@ export async function exportToExcelWorkbook(profile, settings, checklists, risks
   const safeName = entityName.replace(/[^a-zA-Z0-9]/g, '_');
   a.href = url;
   a.download = `Kertas_Kerja_MR_${safeName}_${period}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+const AUDIT_ACTION_BADGE = {
+  Tambah: { fill: 'FFD1FAE5', font: 'FF065F46' },
+  Ubah: { fill: 'FFE0F2FE', font: 'FF075985' },
+  Hapus: { fill: 'FFFEE2E2', font: 'FF991B1B' },
+};
+
+export async function exportAuditLogToExcel(profile, entries = []) {
+  const excelModule = await import('exceljs');
+  const ExcelJS = excelModule.default?.Workbook ? excelModule.default : excelModule;
+  const workbook = new ExcelJS.Workbook();
+  const now = new Date();
+  workbook.creator = 'MR Mandiri';
+  workbook.created = now;
+  workbook.modified = now;
+
+  const entityName = profile?.entityName || 'Entitas';
+  const period = profile?.period || String(now.getFullYear());
+  const exportedAt = now.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  const rows = buildAuditExportRows(entries);
+
+  const ws = workbook.addWorksheet('Riwayat_Perubahan', {
+    views: [{ state: 'frozen', ySplit: 4 }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+    },
+  });
+
+  applyTitleBanner(
+    ws,
+    9,
+    `RIWAYAT PERUBAHAN RISIKO (AUDIT TRAIL) — ${entityName.toUpperCase()}`,
+    `Periode: ${period}   |   Diekspor: ${exportedAt}   |   ${entries.length} Entri (${rows.length} Baris)`
+  );
+
+  ws.columns = [
+    { width: 7 },  // 1. No
+    { width: 18 }, // 2. Waktu
+    { width: 26 }, // 3. Pengguna
+    { width: 11 }, // 4. Aksi
+    { width: 14 }, // 5. Kode Risiko
+    { width: 36 }, // 6. Pernyataan Risiko
+    { width: 24 }, // 7. Field
+    { width: 32 }, // 8. Nilai Sebelum
+    { width: 32 }, // 9. Nilai Sesudah
+  ];
+
+  const headerRow = ws.getRow(4);
+  headerRow.values = [
+    'No',
+    'Waktu',
+    'Pengguna',
+    'Aksi',
+    'Kode Risiko',
+    'Pernyataan Risiko',
+    'Field',
+    'Nilai Sebelum',
+    'Nilai Sesudah',
+  ];
+  styleTableHeaderRow(headerRow);
+  ws.autoFilter = { from: 'A4', to: 'I4' };
+
+  rows.forEach((r, idx) => {
+    // Semua nilai teks ditulis sebagai string biasa (tidak pernah sebagai objek formula)
+    const row = ws.addRow([
+      r.no,
+      r.time instanceof Date ? r.time : '',
+      String(r.user ?? ''),
+      String(r.action ?? ''),
+      String(r.riskCode ?? ''),
+      String(r.statement ?? ''),
+      String(r.field ?? ''),
+      String(r.from ?? ''),
+      String(r.to ?? ''),
+    ]);
+
+    const zebra = idx % 2 === 1;
+    styleDataCell(row.getCell(1), { align: 'center', zebra });
+    styleDataCell(row.getCell(2), { align: 'center', zebra });
+    if (r.time instanceof Date) {
+      row.getCell(2).numFmt = 'dd/mm/yyyy hh:mm';
+    }
+    styleDataCell(row.getCell(3), { align: 'left', zebra });
+    const badge = AUDIT_ACTION_BADGE[r.action];
+    if (badge) {
+      applyBadgeStyle(row.getCell(4), badge.fill, badge.font);
+    } else {
+      styleDataCell(row.getCell(4), { align: 'center', zebra });
+    }
+    styleDataCell(row.getCell(5), { align: 'center', bold: true, zebra });
+    styleDataCell(row.getCell(6), { align: 'left', zebra });
+    styleDataCell(row.getCell(7), { align: 'left', bold: Boolean(r.field), zebra });
+    styleDataCell(row.getCell(8), { align: 'left', zebra });
+    styleDataCell(row.getCell(9), { align: 'left', zebra });
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeName = entityName.replace(/[^a-zA-Z0-9]/g, '_');
+  const today = now.toLocaleDateString('sv-SE');
+  a.href = url;
+  a.download = `Riwayat_Perubahan_Risiko_${safeName}_${today}.xlsx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

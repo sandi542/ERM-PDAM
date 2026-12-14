@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { History, X } from 'lucide-react';
+import { FileDown, History, X } from 'lucide-react';
 import { AUDIT_FIELD_LABELS } from '../../utils/auditLog';
+import { exportAuditLogToExcel } from '../../utils/excelExport';
+import { useBusy } from '../../hooks/useBusy';
 
 const MAX_SHOWN = 300;
 const ACTION_META = {
@@ -14,8 +16,9 @@ const formatTime = (iso) =>
 const shorten = (text) => (text.length > 80 ? `${text.slice(0, 80)}…` : text || '(kosong)');
 
 // Riwayat perubahan risiko pada workspace aktif (baca saja, semua peran)
-export default function AuditLogModal({ auditLog, onClose }) {
+export default function AuditLogModal({ auditLog, profile, onClose }) {
   const [query, setQuery] = useState('');
+  const [busy, runBusy] = useBusy();
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -27,6 +30,12 @@ export default function AuditLogModal({ auditLog, onClose }) {
     );
   }, [auditLog, query]);
 
+  const handleExport = () =>
+    runBusy(async () => {
+      if (filtered.length === 0) return;
+      await exportAuditLogToExcel(profile, filtered);
+    });
+
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4 print:hidden">
       <div
@@ -35,19 +44,30 @@ export default function AuditLogModal({ auditLog, onClose }) {
         aria-labelledby="audit-log-title"
         className="bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] rounded-xl shadow-2xl max-w-3xl w-full max-h-[85vh] flex flex-col"
       >
-        <div className="flex items-center justify-between p-5 pb-3">
+        <div className="flex items-center justify-between gap-3 p-5 pb-3">
           <h4 id="audit-log-title" className="font-semibold text-sm flex items-center gap-2">
             <History className="w-4 h-4 text-[var(--accent-emerald)]" />
             <span>Riwayat Perubahan Risiko</span>
           </h4>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup"
-            className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={filtered.length === 0 || busy}
+              onClick={handleExport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium ui-btn-secondary disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[var(--accent-emerald)]" />
+              <span>{busy ? 'Memproses…' : `Ekspor Excel (${filtered.length} entri)`}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup"
+              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
         <div className="px-5 pb-3">
           <input

@@ -512,7 +512,13 @@ export default function App() {
         />
       )}
 
-      {auditLogOpen && <AuditLogModal auditLog={auditLog} onClose={() => setAuditLogOpen(false)} />}
+      {auditLogOpen && (
+        <AuditLogModal
+          auditLog={auditLog}
+          profile={profile}
+          onClose={() => setAuditLogOpen(false)}
+        />
+      )}
 
       <ConfirmDialog dialog={confirmDialog} onCancel={() => setConfirmDialog(null)} />
 

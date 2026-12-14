@@ -102,3 +102,69 @@ export function appendAudit(log = [], entries, actor, at) {
   });
   return result;
 }
+
+export const AUDIT_ACTION_LABELS = {
+  tambah: 'Tambah',
+  ubah: 'Ubah',
+  hapus: 'Hapus',
+};
+
+const formatActor = (entry) => {
+  const name = String(entry?.userName || '').trim();
+  const user = String(entry?.user || '').trim();
+  if (name && user) return `${name} (@${user})`;
+  if (name) return name;
+  if (user) return `@${user}`;
+  return '-';
+};
+
+// Ubah daftar entri audit menjadi baris datar siap ekspor Excel (terbaru di atas, 1 baris per field)
+export function buildAuditExportRows(entries = []) {
+  if (!Array.isArray(entries) || entries.length === 0) return [];
+
+  const sorted = [...entries].sort((a, b) => {
+    const ta = Date.parse(a?.at);
+    const tb = Date.parse(b?.at);
+    const va = Number.isNaN(ta) ? 0 : ta;
+    const vb = Number.isNaN(tb) ? 0 : tb;
+    return vb - va;
+  });
+
+  const rows = [];
+  let no = 1;
+
+  for (const entry of sorted) {
+    const parsedTime = entry?.at ? new Date(entry.at) : null;
+    const time = parsedTime && !Number.isNaN(parsedTime.getTime()) ? parsedTime : null;
+    const baseRow = {
+      time,
+      user: formatActor(entry),
+      action: AUDIT_ACTION_LABELS[entry?.action] || String(entry?.action || ''),
+      riskCode: String(entry?.riskCode || ''),
+      statement: String(entry?.statement || ''),
+    };
+
+    const changes = Array.isArray(entry?.changes) ? entry.changes : [];
+    if (changes.length === 0) {
+      rows.push({
+        no: no++,
+        ...baseRow,
+        field: '',
+        from: '',
+        to: '',
+      });
+    } else {
+      for (const c of changes) {
+        rows.push({
+          no: no++,
+          ...baseRow,
+          field: AUDIT_FIELD_LABELS[c.field] || String(c.field || ''),
+          from: String(c.from ?? ''),
+          to: String(c.to ?? ''),
+        });
+      }
+    }
+  }
+
+  return rows;
+}

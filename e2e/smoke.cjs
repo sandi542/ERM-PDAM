@@ -631,6 +631,108 @@ async function runTests(win) {
     console.log('- 9. Dilewati (khusus Windows/UNC)');
   }
 
+  // ========================================================================
+  // SKENARIO 10: Ekspor Riwayat Perubahan Risiko (audit trail) ke Excel (.xlsx)
+  // ========================================================================
+  const auditExportPath = path.join(tmpDir, 'riwayat-audit.xlsx');
+  let downloadState = null;
+  let suggestedFilename = '';
+
+  win.webContents.session.once('will-download', (_event, item) => {
+    suggestedFilename = item.getFilename();
+    item.setSavePath(auditExportPath);
+    item.once('done', (_e, state) => {
+      downloadState = state;
+    });
+  });
+
+  await evalJS(`
+    const btn = document.querySelector('button[title="Riwayat Perubahan Risiko"]');
+    if (!btn) throw new Error('Tombol Riwayat Perubahan Risiko tidak ditemukan');
+    btn.click();
+    return true;
+  `);
+
+  await waitFor(
+    () =>
+      evalJS(`
+        const dlg = document.querySelector('[role="dialog"]');
+        return Boolean(dlg && dlg.innerText.includes('Ekspor Excel'));
+      `),
+    { label: 'modal Riwayat Perubahan dengan tombol Ekspor Excel' }
+  );
+
+  await evalJS(`
+    const dlg = document.querySelector('[role="dialog"]');
+    const btn = Array.from(dlg.querySelectorAll('button')).find(
+      (b) => b.textContent && b.textContent.includes('Ekspor Excel')
+    );
+    if (!btn) throw new Error('Tombol Ekspor Excel di modal Riwayat tidak ditemukan');
+    btn.click();
+    return true;
+  `);
+
+  await waitFor(() => downloadState === 'completed' && fs.existsSync(auditExportPath), {
+    label: 'unduhan file Excel riwayat audit selesai',
+  });
+  assert.match(
+    suggestedFilename,
+    /^Riwayat_Perubahan_Risiko_.+_\d{4}-\d{2}-\d{2}\.xlsx$/,
+    `Nama file ekspor tidak sesuai pola: ${suggestedFilename}`
+  );
+
+  const ExcelJS = require('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(auditExportPath);
+  const ws = wb.getWorksheet('Riwayat_Perubahan') || wb.worksheets[0];
+  assert.ok(ws, 'Worksheet Riwayat_Perubahan harus ada di file .xlsx');
+
+  const headerRow = ws.getRow(4);
+  const headers = [];
+  for (let c = 1; c <= 9; c++) headers.push(headerRow.getCell(c).value);
+  assert.deepEqual(headers, [
+    'No',
+    'Waktu',
+    'Pengguna',
+    'Aksi',
+    'Kode Risiko',
+    'Pernyataan Risiko',
+    'Field',
+    'Nilai Sebelum',
+    'Nilai Sesudah',
+  ]);
+
+  const exportedRows = [];
+  for (let r = 5; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r);
+    exportedRows.push({
+      no: row.getCell(1).value,
+      time: row.getCell(2).value,
+      user: row.getCell(3).value,
+      action: row.getCell(4).value,
+      riskCode: row.getCell(5).value,
+      statement: row.getCell(6).value,
+      field: row.getCell(7).value,
+      from: row.getCell(8).value,
+      to: row.getCell(9).value,
+    });
+  }
+
+  assert.ok(
+    exportedRows.some((r) => r.riskCode === savedRisk.code && r.action === 'Tambah'),
+    'File Excel harus memuat baris penambahan risiko dari skenario 5'
+  );
+  assert.ok(
+    exportedRows.some(
+      (r) =>
+        r.riskCode === monRisk.code &&
+        r.field === 'Catatan Reviu' &&
+        r.to === 'Catatan E2E'
+    ),
+    'File Excel harus memuat baris perubahan Catatan Reviu dari skenario 7'
+  );
+  console.log('✓ 10. Ekspor Riwayat Perubahan Risiko ke Excel (.xlsx) valid dan lengkap');
+
   assert.equal(
     consoleErrors.length,
     0,
