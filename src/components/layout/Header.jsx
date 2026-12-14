@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Plus,
   PanelLeft,
+  History,
 } from 'lucide-react';
 
 const TAB_CATEGORY_MAP = {
@@ -49,6 +50,7 @@ export default function Header({
   sidebarCollapsed,
   onToggleSidebarCollapse,
   onOpenMobileMenu,
+  onOpenAuditLog,
   onBackupJson,
   onTriggerRestoreJson,
   onExportExcel,
@@ -101,6 +103,16 @@ export default function Header({
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-emerald)]" />
             <span>{formatRealtimeClock(now)}</span>
           </div>
+
+          <button
+            type="button"
+            onClick={onOpenAuditLog}
+            title="Riwayat Perubahan Risiko"
+            aria-label="Riwayat Perubahan Risiko"
+            className="p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors"
+          >
+            <History className="w-3.5 h-3.5" />
+          </button>
 
           {permissions.canBackupRestore && (
             <div className="flex items-center gap-1">

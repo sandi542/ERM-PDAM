@@ -7,11 +7,13 @@ export function useBackupActions({
   settings,
   checklists,
   risks,
+  auditLog,
   users,
   setProfile,
   setSettings,
   setChecklists,
   setRisks,
+  setAuditLog,
   setUsers,
   currentUser,
   setSession,
@@ -26,6 +28,7 @@ export function useBackupActions({
       settings,
       checklists,
       risks,
+      auditLog,
       users,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -55,6 +58,8 @@ export function useBackupActions({
         setProfile(parsed.profile);
         if (parsed.settings) setSettings(normalizeSettings(parsed.settings));
         setChecklists(parsed.checklists);
+        // Riwayat dari backup dipulihkan dulu; selisih risiko akibat restore lalu tercatat di atasnya
+        if (Array.isArray(parsed.auditLog)) setAuditLog(parsed.auditLog);
         setRisks(parsed.risks);
         if (Array.isArray(parsed.users) && parsed.users.length > 0) {
           const restoredUsers = parsed.users;

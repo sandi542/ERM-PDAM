@@ -38,7 +38,7 @@ Aturan tambahan: tidak bisa menghapus akun sendiri; minimal satu admin harus ada
 
 ## Belum ditangani
 
-- Tidak ada audit trail (siapa mengubah apa).
+- Audit trail (riwayat perubahan risiko) **bukan bukti anti-ubah**: siapa pun yang bisa mengedit `data.json` bisa mengubah atau menghapus riwayat. Perubahan profil, pengaturan, checklist, dan akun belum dicatat.
 - Tidak ada pembatasan percobaan login.
 - Repo GitHub sebaiknya **private** (berisi password bawaan dan email penulis commit).
 

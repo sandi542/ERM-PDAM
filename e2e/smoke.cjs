@@ -387,6 +387,80 @@ async function runTests(win) {
   );
   console.log('✓ 6. Tambah akun password 7 karakter ditolak; 8 karakter diterima & tersimpan');
 
+  // ========================================================================
+  // SKENARIO 7: Audit trail mencatat risiko baru & menggabungkan ketikan Catatan Reviu
+  // ========================================================================
+  const auditOf = (riskId) => {
+    const d = readDataJson();
+    const ws = d?.workspaces?.find((w) => w.id === d.activeWorkspaceId);
+    return (ws?.auditLog || []).filter((e) => e.riskId === riskId);
+  };
+  assert.ok(
+    auditOf(savedRisk.id).some((e) => e.action === 'tambah' && e.user === 'admin'),
+    'Penambahan risiko harus tercatat di auditLog atas nama admin'
+  );
+
+  // Monitoring hanya menampilkan risiko yang punya RTP: pakai risiko contoh rsk-1
+  const monRisk = (() => {
+    const d = readDataJson();
+    return d.workspaces.find((w) => w.id === d.activeWorkspaceId).risks.find((r) => r.id === 'rsk-1');
+  })();
+  assert.ok(monRisk, 'Risiko contoh rsk-1 harus ada');
+
+  await evalJS(`
+    const btn = Array.from(document.querySelectorAll('aside button')).find(
+      (b) => b.textContent && b.textContent.trim().startsWith('Monitoring')
+    );
+    btn.click();
+    return true;
+  `);
+  await waitFor(() => evalJS(`return window.__e2e.hasText(${JSON.stringify(monRisk.code)});`), {
+    label: 'baris risiko di Monitoring',
+  });
+  // Simulasikan mengetik huruf demi huruf
+  for (const text of ['C', 'Ca', 'Cat', 'Catatan E2E']) {
+    await evalJS(`
+      const row = Array.from(document.querySelectorAll('tr')).find((tr) =>
+        tr.innerText.includes(${JSON.stringify(monRisk.code)})
+      );
+      const area = row && row.querySelector('textarea[placeholder^="Catatan evaluasi"]');
+      window.__e2e.setValue(area, ${JSON.stringify(text)});
+      return true;
+    `);
+    await sleep(80);
+  }
+  const reviewEntries = await waitFor(
+    () => {
+      const entries = auditOf(monRisk.id).filter((e) =>
+        e.changes.some((c) => c.field === 'reviewNotes')
+      );
+      return entries.length > 0 && entries[entries.length - 1].changes[0].to === 'Catatan E2E'
+        ? entries
+        : null;
+    },
+    { label: 'perubahan Catatan Reviu tercatat di auditLog' }
+  );
+  assert.equal(reviewEntries.length, 1, 'Ketikan beruntun harus digabung menjadi satu entri');
+  assert.equal(
+    reviewEntries[0].changes[0].from,
+    monRisk.reviewNotes,
+    'Entri gabungan harus menyimpan nilai Catatan Reviu sebelum diketik'
+  );
+
+  await evalJS(`
+    document.querySelector('button[title="Riwayat Perubahan Risiko"]').click();
+    return true;
+  `);
+  await waitFor(
+    () =>
+      evalJS(`
+        const dlg = document.querySelector('[role="dialog"]');
+        return Boolean(dlg && dlg.innerText.includes(${JSON.stringify(savedRisk.code)}) && dlg.innerText.includes('Catatan E2E'));
+      `),
+    { label: 'modal Riwayat Perubahan menampilkan entri' }
+  );
+  console.log('✓ 7. Audit trail mencatat risiko baru, menggabungkan ketikan, dan tampil di modal Riwayat');
+
   assert.equal(
     consoleErrors.length,
     0,

@@ -45,7 +45,7 @@ Di `npm run dev` (browser) `window.electronAPI` tidak ada; semua pemanggilan mem
 }
 ```
 
-**Workspace**: `{ id, createdAt, profile, settings, checklists, risks }`
+**Workspace**: `{ id, createdAt, profile, settings, checklists, risks, auditLog? }`
 
 **profile**: `{ entityName, period, picName, strategicObjectives: string[] }`
 
@@ -70,6 +70,13 @@ Di `npm run dev` (browser) `window.electronAPI` tidak ada; semua pemanggilan mem
 **Checklist**: `{ id, itemName, status: 'Ada'|'Proses'|'Belum Ada', docReference, notes }`
 
 **User**: `{ id, username, passwordHash, fullName, role: 'admin'|'unit'|'reviewer', unit }` — lihat [KEAMANAN.md](KEAMANAN.md).
+
+**AuditEntry** (`auditLog`, urut lama → baru): `{ id, at (ISO), user (username), userName, action: 'tambah'|'ubah'|'hapus', riskId, riskCode, statement, changes: [{ field, from, to }] }`
+- Ditulis otomatis oleh `setRisks` di `useActiveWorkspace` (selisih risiko lama vs baru, `src/utils/auditLog.js`), jadi semua jalur perubahan risiko tercatat tanpa perlu memanggil log secara manual. Jangan mengubah `risks` lewat `setWorkspaces` langsung — perubahan itu tidak tercatat.
+- Nilai disimpan sebagai teks; array (mis. `lossEvents`) diringkas jadi `"<n> item"`.
+- Ketikan beruntun (user, risiko, dan field sama, < 2 menit) digabung jadi satu entri; jika kembali ke nilai awal, entri hilang.
+- Ikut di file Backup JSON dan dipulihkan saat Restore; selisih akibat restore lalu tercatat di atasnya.
+- Tidak dibatasi jumlahnya. Tampil di modal "Riwayat Perubahan Risiko" (tombol jam di header, semua peran).
 
 ID dibuat dengan pola `<prefix>-${Date.now()}` (`usr-`, `lev-`, `rsk-`, …).
 

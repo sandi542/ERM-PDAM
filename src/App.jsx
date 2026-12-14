@@ -38,22 +38,11 @@ import LossEventModal from './components/modals/LossEventModal';
 import WorkspaceModal from './components/modals/WorkspaceModal';
 import { ResetPasswordModal, SelfPasswordModal } from './components/modals/PasswordModals';
 import { ConfirmDialog, Toast } from './components/modals/ConfirmDialog';
+import AuditLogModal from './components/modals/AuditLogModal';
 
 export default function App() {
   const { workspaces, setWorkspaces, activeWorkspaceId, setActiveWorkspaceId, users, setUsers } =
     useAppStorage();
-
-  const {
-    activeWorkspace,
-    profile,
-    settings,
-    checklists,
-    risks,
-    setProfile,
-    setSettings,
-    setChecklists,
-    setRisks,
-  } = useActiveWorkspace(workspaces, setWorkspaces, activeWorkspaceId);
 
   const { toast, showToast, confirmDialog, setConfirmDialog } = useNotifications();
 
@@ -70,6 +59,20 @@ export default function App() {
     handleSaveResetPassword,
     handleSelfChangePassword,
   } = useAuth({ users, setUsers, showToast, setConfirmDialog });
+
+  const {
+    activeWorkspace,
+    profile,
+    settings,
+    checklists,
+    risks,
+    setProfile,
+    setSettings,
+    setChecklists,
+    setRisks,
+    auditLog,
+    setAuditLog,
+  } = useActiveWorkspace(workspaces, setWorkspaces, activeWorkspaceId, currentUser);
 
   const metrics = useMemo(
     () => computeMetrics(risks, checklists, settings),
@@ -88,6 +91,7 @@ export default function App() {
   const [resetPwdTarget, setResetPwdTarget] = useState(null);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
+  const [auditLogOpen, setAuditLogOpen] = useState(false);
   const fileInputRef = useRef(null);
 
   const {
@@ -189,11 +193,13 @@ export default function App() {
     settings,
     checklists,
     risks,
+    auditLog,
     users,
     setProfile,
     setSettings,
     setChecklists,
     setRisks,
+    setAuditLog,
     setUsers,
     currentUser,
     setSession,
@@ -316,6 +322,7 @@ export default function App() {
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebarCollapse={toggleSidebarCollapse}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenAuditLog={() => setAuditLogOpen(true)}
           onBackupJson={handleBackupJson}
           onTriggerRestoreJson={() => fileInputRef.current?.click()}
           onExportExcel={handleExportExcel}
@@ -504,6 +511,8 @@ export default function App() {
           onClose={mustChangePassword ? handleLogout : () => setSelfPwdModalOpen(false)}
         />
       )}
+
+      {auditLogOpen && <AuditLogModal auditLog={auditLog} onClose={() => setAuditLogOpen(false)} />}
 
       <ConfirmDialog dialog={confirmDialog} onCancel={() => setConfirmDialog(null)} />
 

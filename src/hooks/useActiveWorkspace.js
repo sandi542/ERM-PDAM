@@ -1,7 +1,9 @@
 import { useMemo, useCallback } from 'react';
+import { diffRisks, appendAudit } from '../utils/auditLog';
 
-// Data workspace aktif beserta setter per field (profile, settings, checklists, risks)
-export function useActiveWorkspace(workspaces, setWorkspaces, activeWorkspaceId) {
+// Data workspace aktif beserta setter per field (profile, settings, checklists, risks).
+// Setiap perubahan risiko otomatis dicatat ke auditLog workspace atas nama currentUser.
+export function useActiveWorkspace(workspaces, setWorkspaces, activeWorkspaceId, currentUser) {
   const activeWorkspace = useMemo(
     () => workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0],
     [workspaces, activeWorkspaceId]
@@ -33,7 +35,22 @@ export function useActiveWorkspace(workspaces, setWorkspaces, activeWorkspaceId)
     [updateActiveWorkspaceField]
   );
   const setRisks = useCallback(
-    (updater) => updateActiveWorkspaceField('risks', updater),
+    (updater) => {
+      // Waktu diambil di luar updater agar updater tetap murni (StrictMode memanggilnya 2x)
+      const at = new Date().toISOString();
+      setWorkspaces((prev) =>
+        prev.map((ws) => {
+          if (ws.id !== activeWorkspace.id) return ws;
+          const risks = typeof updater === 'function' ? updater(ws.risks) : updater;
+          const auditLog = appendAudit(ws.auditLog, diffRisks(ws.risks, risks), currentUser, at);
+          return { ...ws, risks, auditLog };
+        })
+      );
+    },
+    [activeWorkspace.id, setWorkspaces, currentUser]
+  );
+  const setAuditLog = useCallback(
+    (updater) => updateActiveWorkspaceField('auditLog', updater),
     [updateActiveWorkspaceField]
   );
 
@@ -43,9 +60,11 @@ export function useActiveWorkspace(workspaces, setWorkspaces, activeWorkspaceId)
     settings: activeWorkspace.settings,
     checklists: activeWorkspace.checklists,
     risks: activeWorkspace.risks,
+    auditLog: activeWorkspace.auditLog || [],
     setProfile,
     setSettings,
     setChecklists,
     setRisks,
+    setAuditLog,
   };
 }
