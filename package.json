@@ -11,7 +11,8 @@
     "electron:test": "npm run build && electron .",
     "electron:exe": "npm run build && electron-builder",
     "lint": "oxlint src electron",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "npm run build && electron e2e/smoke.cjs"
   },
   "build": {
     "appId": "id.mrmandiri.desktop",

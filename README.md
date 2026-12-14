@@ -35,7 +35,7 @@ Data juga tetap disalin ke `localStorage`. Saat file belum ada (pertama kali upd
 - `src/constants/defaults.js` – data dan pengaturan bawaan
 - `electron/` – proses utama Electron dan simpan PDF
 
-Cek kode: `npm run lint` dan `npm test` (tes perhitungan risiko, metrik dasbor, impor massal).
+Cek kode: `npm run lint`, `npm test` (unit test perhitungan risiko, metrik dasbor, impor massal, hash password), dan `npm run test:e2e` (build lalu jalankan tes E2E Electron pada folder sementara tanpa menyentuh data pengguna).
 
 Dokumentasi lanjutan (arsitektur, skema data, keamanan, konvensi, log perubahan): folder `docs/`. Petunjuk untuk AI agent: `AGENTS.md`.
 

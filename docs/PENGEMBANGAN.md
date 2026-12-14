@@ -7,6 +7,7 @@ npm install
 npm run dev            # browser, data hanya di localStorage
 npm run lint           # oxlint src electron
 npm test               # vitest run
+npm run test:e2e       # build lalu jalankan tes E2E Electron (e2e/smoke.cjs) di folder sementara
 npm run build          # build Vite ke dist/
 npm run electron:test  # build lalu buka Electron
 npm run electron:exe   # installer NSIS ke release/
@@ -26,9 +27,9 @@ Lingkungan yang dipakai: Windows, Node 26, React 19, Vite 8, Tailwind v4, Electr
 
 ## Pengujian
 
-- Unit test: `src/utils/*.test.js`, `src/constants/defaults.test.js`.
-- Belum ada tes otomatis untuk hooks dan alur UI. Uji manual/E2E yang pernah dipakai: jalankan Electron dengan `app.setPath('documents', <folder sementara>)` lalu kendalikan lewat `webContents.executeJavaScript` (login, klik menu, cek `data.json`). Skrip ini belum dimasukkan ke repo.
-- Belum diuji ulang setelah refactor: simpan PDF, export Excel, restore JSON.
+- Unit test: `src/utils/*.test.js`, `src/constants/defaults.test.js` (`npm test`).
+- Tes E2E Electron: `e2e/smoke.cjs` (`npm run test:e2e`). Menjalankan build Vite lalu membuka Electron dengan `app.setPath('documents', tmp)` dan `app.setPath('userData', tmp)` di folder sementara (dihapus saat selesai, data asli aman). Menguji: login & modal wajib ganti password bawaan, penolakan password bawaan & migrasi hash `pbkdf2$`, login gagal/berhasil, navigasi semua menu sidebar tanpa error console, tambah risiko tersimpan ke `data.json`, serta validasi tambah akun (7 vs 8 karakter).
+- Belum diuji otomatis: simpan PDF, export Excel, restore JSON.
 
 ## Peringatan lint yang diketahui (tidak memblokir)
 
@@ -40,9 +41,8 @@ Lingkungan yang dipakai: Windows, Node 26, React 19, Vite 8, Tailwind v4, Electr
 ## Backlog / ide
 
 Prioritas kira-kira dari atas:
-1. Tes E2E Electron di repo (smoke test menu + simpan data).
-2. Enkripsi `data.json` dengan `safeStorage`.
-3. Audit trail perubahan risiko.
-4. Backup ke folder lain (jaringan/OneDrive).
-5. Code signing + auto-update installer.
-6. Multi-pengguna bersamaan (butuh server/DB — perubahan arsitektur besar).
+1. Enkripsi `data.json` dengan `safeStorage`.
+2. Audit trail perubahan risiko.
+3. Backup ke folder lain (jaringan/OneDrive).
+4. Code signing + auto-update installer.
+5. Multi-pengguna bersamaan (butuh server/DB — perubahan arsitektur besar).
