@@ -516,6 +516,7 @@ export default function App() {
         <AuditLogModal
           auditLog={auditLog}
           profile={profile}
+          showToast={showToast}
           onClose={() => setAuditLogOpen(false)}
         />
       )}

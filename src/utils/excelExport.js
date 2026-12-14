@@ -587,6 +587,11 @@ export async function exportToExcelWorkbook(profile, settings, checklists, risks
   URL.revokeObjectURL(url);
 }
 
+// ExcelJS menulis Date sebagai UTC, sedangkan Excel tidak mengenal zona waktu. Geser agar sel
+// menampilkan jam lokal (mis. 19.30 WITA tidak tampil sebagai 11:30).
+export const toExcelLocalDate = (date) =>
+  new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+
 const AUDIT_ACTION_BADGE = {
   Tambah: { fill: 'FFD1FAE5', font: 'FF065F46' },
   Ubah: { fill: 'FFE0F2FE', font: 'FF075985' },
@@ -656,7 +661,7 @@ export async function exportAuditLogToExcel(profile, entries = []) {
     // Semua nilai teks ditulis sebagai string biasa (tidak pernah sebagai objek formula)
     const row = ws.addRow([
       r.no,
-      r.time instanceof Date ? r.time : '',
+      r.time instanceof Date ? toExcelLocalDate(r.time) : '',
       String(r.user ?? ''),
       String(r.action ?? ''),
       String(r.riskCode ?? ''),

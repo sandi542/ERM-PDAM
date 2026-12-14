@@ -16,7 +16,7 @@ const formatTime = (iso) =>
 const shorten = (text) => (text.length > 80 ? `${text.slice(0, 80)}…` : text || '(kosong)');
 
 // Riwayat perubahan risiko pada workspace aktif (baca saja, semua peran)
-export default function AuditLogModal({ auditLog, profile, onClose }) {
+export default function AuditLogModal({ auditLog, profile, showToast, onClose }) {
   const [query, setQuery] = useState('');
   const [busy, runBusy] = useBusy();
 
@@ -33,7 +33,13 @@ export default function AuditLogModal({ auditLog, profile, onClose }) {
   const handleExport = () =>
     runBusy(async () => {
       if (filtered.length === 0) return;
-      await exportAuditLogToExcel(profile, filtered);
+      try {
+        await exportAuditLogToExcel(profile, filtered);
+        showToast(`Riwayat (${filtered.length} entri) berhasil diekspor ke Excel.`);
+      } catch (err) {
+        console.error('Gagal mengekspor riwayat ke Excel:', err);
+        showToast('Gagal membuat file Excel riwayat perubahan.', 'error');
+      }
     });
 
   return (

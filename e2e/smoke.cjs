@@ -731,7 +731,23 @@ async function runTests(win) {
     ),
     'File Excel harus memuat baris perubahan Catatan Reviu dari skenario 7'
   );
-  console.log('✓ 10. Ekspor Riwayat Perubahan Risiko ke Excel (.xlsx) valid dan lengkap');
+  // Sel Waktu harus menampilkan jam lokal (ExcelJS membaca serial Excel sebagai UTC)
+  const reviewRow = exportedRows.find(
+    (r) => r.riskCode === monRisk.code && r.field === 'Catatan Reviu' && r.to === 'Catatan E2E'
+  );
+  const reviewEntry = auditOf(monRisk.id)
+    .filter((e) => e.changes.some((c) => c.field === 'reviewNotes'))
+    .pop();
+  const at = new Date(reviewEntry.at);
+  const expectedLocal = new Date(at.getTime() - at.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+  assert.equal(
+    reviewRow.time.toISOString().slice(0, 16),
+    expectedLocal,
+    'Kolom Waktu di Excel harus jam lokal, bukan UTC'
+  );
+  console.log('✓ 10. Ekspor Riwayat Perubahan Risiko ke Excel (.xlsx) valid, lengkap, dan jam lokal benar');
 
   assert.equal(
     consoleErrors.length,
