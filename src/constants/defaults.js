@@ -8,6 +8,7 @@ export const WORKSPACES_STORAGE_KEY = 'mr_mandiri_workspaces_v5';
 export const STORAGE_KEY = 'mr_mandiri_offline_v4';
 export const LEGACY_STORAGE_KEY = 'mr_mandiri_offline_v3';
 export const SESSION_KEY = 'mr_mandiri_session_v4';
+export const MIN_PASSWORD_LENGTH = 8;
 export const SIDEBAR_COLLAPSED_KEY = 'mr_mandiri_sidebar_collapsed';
 
 export const ROLE_META = {

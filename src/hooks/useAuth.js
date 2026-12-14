@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { SESSION_KEY, isDefaultPasswordHash } from '../constants/defaults';
+import { SESSION_KEY, MIN_PASSWORD_LENGTH, isDefaultPasswordHash } from '../constants/defaults';
 import { hashPasswordLocal, hashPassword, verifyPassword, isLegacyHash } from '../utils/auth';
 
 const isDefaultPassword = (plain) => isDefaultPasswordHash(hashPasswordLocal(plain));
@@ -87,8 +87,8 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
   const handleAddUser = async (form) => {
     const uname = form.username.trim().toLowerCase().replace(/\s+/g, '');
     const fname = form.fullName.trim();
-    if (!uname || !fname || form.password.length < 4) {
-      showToast('Nama, username, dan password (min. 4 karakter) wajib diisi.', 'error');
+    if (!uname || !fname || form.password.length < MIN_PASSWORD_LENGTH) {
+      showToast(`Nama, username, dan password (min. ${MIN_PASSWORD_LENGTH} karakter) wajib diisi.`, 'error');
       return false;
     }
     if (users.some((u) => u.username.toLowerCase() === uname)) {
@@ -135,8 +135,8 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
   };
 
   const handleSaveResetPassword = async (targetUser, newPassword) => {
-    if (!targetUser || newPassword.length < 4) {
-      showToast('Password baru minimal 4 karakter.', 'error');
+    if (!targetUser || newPassword.length < MIN_PASSWORD_LENGTH) {
+      showToast(`Password baru minimal ${MIN_PASSWORD_LENGTH} karakter.`, 'error');
       return false;
     }
     if (isDefaultPassword(newPassword)) {
@@ -155,8 +155,8 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
       showToast('Password lama tidak sesuai.', 'error');
       return false;
     }
-    if (form.newPassword.length < 4) {
-      showToast('Password baru minimal 4 karakter.', 'error');
+    if (form.newPassword.length < MIN_PASSWORD_LENGTH) {
+      showToast(`Password baru minimal ${MIN_PASSWORD_LENGTH} karakter.`, 'error');
       return false;
     }
     if (isDefaultPassword(form.newPassword)) {

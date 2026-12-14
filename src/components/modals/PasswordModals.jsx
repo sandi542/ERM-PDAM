@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { KeyRound, X } from 'lucide-react';
 import { useBusy } from '../../hooks/useBusy';
+import { MIN_PASSWORD_LENGTH } from '../../constants/defaults';
 
 export function ResetPasswordModal({ targetUser, onSave, onClose }) {
   const [newPassword, setNewPassword] = useState('');
@@ -28,12 +29,12 @@ export function ResetPasswordModal({ targetUser, onSave, onClose }) {
         </h4>
         <div>
           <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-            Password Baru (min. 4 karakter)
+            Password Baru (min. {MIN_PASSWORD_LENGTH} karakter)
           </label>
           <input
             type="password"
             required
-            minLength={4}
+            minLength={MIN_PASSWORD_LENGTH}
             autoFocus
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
@@ -121,12 +122,12 @@ export function SelfPasswordModal({ onSave, onClose, forced = false }) {
           </div>
           <div>
             <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-              Password Baru (min. 4 karakter)
+              Password Baru (min. {MIN_PASSWORD_LENGTH} karakter)
             </label>
             <input
               type="password"
               required
-              minLength={4}
+              minLength={MIN_PASSWORD_LENGTH}
               value={form.newPassword}
               onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
               className="w-full px-3 py-2 text-sm ui-input"
@@ -139,7 +140,7 @@ export function SelfPasswordModal({ onSave, onClose, forced = false }) {
             <input
               type="password"
               required
-              minLength={4}
+              minLength={MIN_PASSWORD_LENGTH}
               value={form.confirmPassword}
               onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
               className="w-full px-3 py-2 text-sm ui-input"

@@ -10,7 +10,7 @@ Aplikasi berjalan lokal tanpa server. Login dan peran adalah **pembatasan di UI 
 - `verifyPassword(plain, stored)` menerima juga **hash lama** (cyrb53 `hashPasswordLocal`, tanpa prefix). Saat login berhasil dengan hash lama, hash otomatis diganti PBKDF2 (`useAuth.login`).
 - **Pengecualian**: password bawaan (`admin123`, `unit123`, `review123`) tetap disimpan dengan hash lama, karena deteksi "wajib ganti" membandingkan dengan hash lama (`isDefaultPasswordHash` di `defaults.js`). Jangan ubah `DEFAULT_USERS` ke PBKDF2 tanpa mengganti mekanisme deteksi ini.
 - Password bawaan ditolak sebagai password baru di semua jalur (ganti sendiri, tambah akun, reset admin).
-- Minimal panjang password: 4 karakter.
+- Minimal panjang password: 8 karakter (`MIN_PASSWORD_LENGTH` di `defaults.js`), berlaku untuk password baru. Password lama yang lebih pendek tetap bisa dipakai login.
 - Login, tambah akun, reset dan ganti password bersifat **async** (hashing ~ratusan ms); pemanggil harus `await` hasilnya. Form-nya memakai `useBusy` untuk mengunci tombol selama proses.
 
 ## Akun bawaan

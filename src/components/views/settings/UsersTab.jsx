@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { KeyRound, Trash2, UserPlus } from 'lucide-react';
 import { useBusy } from '../../../hooks/useBusy';
-import { DEFAULT_UNITS, ROLE_META } from '../../../constants/defaults';
+import { DEFAULT_UNITS, MIN_PASSWORD_LENGTH, ROLE_META } from '../../../constants/defaults';
 
 export default function UsersTab({
   settings,
@@ -78,12 +78,12 @@ export default function UsersTab({
           </div>
           <div>
             <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-              Password Awal (min. 4 karakter)
+              Password Awal (min. {MIN_PASSWORD_LENGTH} karakter)
             </label>
             <input
               type="password"
               required
-              minLength={4}
+              minLength={MIN_PASSWORD_LENGTH}
               placeholder="Masukkan password..."
               value={newUserForm.password}
               onChange={(e) => setNewUserForm({ ...newUserForm, password: e.target.value })}
