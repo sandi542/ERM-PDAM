@@ -208,8 +208,8 @@ export default function App() {
     }
   }, [currentUser, activeTab, permissions.canAccessSettings]);
 
-  const handleLogin = (username, password) => {
-    const ok = login(username, password);
+  const handleLogin = async (username, password) => {
+    const ok = await login(username, password);
     if (ok) setActiveTab('dashboard');
     return ok;
   };

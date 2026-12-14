@@ -1,6 +1,8 @@
 import { useState, useMemo, useCallback } from 'react';
 import { SESSION_KEY, isDefaultPasswordHash } from '../constants/defaults';
-import { hashPasswordLocal } from '../utils/auth';
+import { hashPasswordLocal, hashPassword, verifyPassword, isLegacyHash } from '../utils/auth';
+
+const isDefaultPassword = (plain) => isDefaultPasswordHash(hashPasswordLocal(plain));
 
 // Sesi login lokal, hak akses berbasis peran (RBAC), dan manajemen pengguna
 export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
@@ -62,12 +64,17 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
   }, []);
 
   // Mengembalikan true jika berhasil login
-  const login = (username, password) => {
+  const login = async (username, password) => {
     const uname = String(username || '').trim().toLowerCase();
     const matched = users.find((u) => u.username.toLowerCase() === uname);
-    if (!matched || matched.passwordHash !== hashPasswordLocal(password)) {
+    if (!matched || !(await verifyPassword(password, matched.passwordHash))) {
       setLoginError('Username atau password tidak sesuai.');
       return false;
+    }
+    // Migrasi hash lama ke PBKDF2. Password bawaan dibiarkan agar tetap terdeteksi wajib ganti.
+    if (isLegacyHash(matched.passwordHash) && !isDefaultPassword(password)) {
+      const passwordHash = await hashPassword(password);
+      setUsers((prev) => prev.map((u) => (u.id === matched.id ? { ...u, passwordHash } : u)));
     }
     setSession(matched.id);
     setLoginError('');
@@ -77,7 +84,7 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
 
   const logout = () => setSession(null);
 
-  const handleAddUser = (form) => {
+  const handleAddUser = async (form) => {
     const uname = form.username.trim().toLowerCase().replace(/\s+/g, '');
     const fname = form.fullName.trim();
     if (!uname || !fname || form.password.length < 4) {
@@ -88,10 +95,14 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
       showToast('Username tersebut sudah digunakan.', 'error');
       return false;
     }
+    if (isDefaultPassword(form.password)) {
+      showToast('Password tidak boleh sama dengan password bawaan.', 'error');
+      return false;
+    }
     const created = {
       id: `usr-${Date.now()}`,
       username: uname,
-      passwordHash: hashPasswordLocal(form.password),
+      passwordHash: await hashPassword(form.password),
       fullName: fname,
       role: form.role,
       unit: form.role === 'unit' ? form.unit || 'Semua Unit' : 'Semua Unit',
@@ -123,23 +134,24 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
     });
   };
 
-  const handleSaveResetPassword = (targetUser, newPassword) => {
+  const handleSaveResetPassword = async (targetUser, newPassword) => {
     if (!targetUser || newPassword.length < 4) {
       showToast('Password baru minimal 4 karakter.', 'error');
       return false;
     }
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === targetUser.id ? { ...u, passwordHash: hashPasswordLocal(newPassword) } : u
-      )
-    );
+    if (isDefaultPassword(newPassword)) {
+      showToast('Password baru tidak boleh sama dengan password bawaan.', 'error');
+      return false;
+    }
+    const passwordHash = await hashPassword(newPassword);
+    setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? { ...u, passwordHash } : u)));
     showToast(`Password untuk "${targetUser.username}" berhasil diperbarui.`);
     return true;
   };
 
-  const handleSelfChangePassword = (form) => {
+  const handleSelfChangePassword = async (form) => {
     if (!currentUser) return false;
-    if (hashPasswordLocal(form.oldPassword) !== currentUser.passwordHash) {
+    if (!(await verifyPassword(form.oldPassword, currentUser.passwordHash))) {
       showToast('Password lama tidak sesuai.', 'error');
       return false;
     }
@@ -147,7 +159,7 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
       showToast('Password baru minimal 4 karakter.', 'error');
       return false;
     }
-    if (isDefaultPasswordHash(hashPasswordLocal(form.newPassword))) {
+    if (isDefaultPassword(form.newPassword)) {
       showToast('Password baru tidak boleh sama dengan password bawaan.', 'error');
       return false;
     }
@@ -155,13 +167,8 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
       showToast('Konfirmasi password baru tidak cocok.', 'error');
       return false;
     }
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === currentUser.id
-          ? { ...u, passwordHash: hashPasswordLocal(form.newPassword) }
-          : u
-      )
-    );
+    const passwordHash = await hashPassword(form.newPassword);
+    setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? { ...u, passwordHash } : u)));
     showToast('Password Anda berhasil diperbarui.');
     return true;
   };

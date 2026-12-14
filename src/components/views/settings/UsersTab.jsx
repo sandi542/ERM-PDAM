@@ -18,9 +18,9 @@ export default function UsersTab({
     unit: settings.units?.[0] || DEFAULT_UNITS[0],
   });
 
-  const handleUserSubmit = (e) => {
+  const handleUserSubmit = async (e) => {
     e.preventDefault();
-    const ok = onAddUser(newUserForm);
+    const ok = await onAddUser(newUserForm);
     if (ok) {
       setNewUserForm({
         fullName: '',

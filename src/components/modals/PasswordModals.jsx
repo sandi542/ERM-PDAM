@@ -6,9 +6,9 @@ export function ResetPasswordModal({ targetUser, onSave, onClose }) {
 
   if (!targetUser) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const ok = onSave(targetUser, newPassword);
+    const ok = await onSave(targetUser, newPassword);
     if (ok) {
       setNewPassword('');
       onClose();
@@ -63,9 +63,9 @@ export function SelfPasswordModal({ onSave, onClose, forced = false }) {
     confirmPassword: '',
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const ok = onSave(form);
+    const ok = await onSave(form);
     if (ok) {
       setForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
       if (!forced) onClose();

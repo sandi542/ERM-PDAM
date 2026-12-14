@@ -19,9 +19,9 @@ export default function LoginPage({ entityName, onLogin, error }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const ok = onLogin(username, password);
+    const ok = await onLogin(username, password);
     if (ok) {
       setPassword('');
     }
