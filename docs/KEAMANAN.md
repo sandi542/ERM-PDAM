@@ -38,7 +38,16 @@ Aturan tambahan: tidak bisa menghapus akun sendiri; minimal satu admin harus ada
 
 ## Belum ditangani
 
-- `data.json` tidak dienkripsi (opsi: `safeStorage` Electron).
 - Tidak ada audit trail (siapa mengubah apa).
 - Tidak ada pembatasan percobaan login.
 - Repo GitHub sebaiknya **private** (berisi password bawaan dan email penulis commit).
+
+## Keputusan: data.json tidak dienkripsi di aplikasi (2026-12-14)
+
+Enkripsi dengan `safeStorage` Electron (DPAPI Windows) **sengaja tidak dipakai**:
+- Kunci terikat akun Windows + komputer. Pindah komputer, install ulang Windows, atau profil rusak = `data.json` dan semua backup harian tidak bisa dibuka lagi.
+- Tidak melindungi dari orang yang memakai akun Windows yang sama (DPAPI membuka otomatis untuk akun itu).
+
+Rekomendasi untuk pengguna: aktifkan **BitLocker** (enkripsi disk Windows) di komputer yang menyimpan data — melindungi laptop/disk yang hilang atau dicuri tanpa risiko kehilangan data. Untuk pindah komputer, pakai tombol "Backup JSON" di header aplikasi (khusus Admin) lalu restore di komputer baru.
+
+Jangan menambahkan enkripsi data di aplikasi tanpa persetujuan pemilik proyek.

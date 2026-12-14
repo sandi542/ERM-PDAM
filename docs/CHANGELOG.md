@@ -5,6 +5,7 @@ Format: terbaru di atas. Versi aplikasi tetap `2.0.1` (lihat `package.json`) sam
 ## Belum dirilis
 
 ### Keamanan
+- Diputuskan **tidak** mengenkripsi `data.json` di aplikasi (risiko kehilangan data saat pindah komputer); rekomendasi BitLocker dicatat di `docs/KEAMANAN.md`.
 - Panjang minimal password naik dari 4 ke 8 karakter (`MIN_PASSWORD_LENGTH`) untuk tambah akun, reset, dan ganti password.
 - **Hash password diganti ke PBKDF2-SHA256** (600.000 iterasi, salt acak 16 byte, Web Crypto). Format tersimpan: `pbkdf2$<iterasi>$<salt hex>$<hash hex>`. Hash lama (cyrb53, non-kriptografis) masih diterima saat login lalu otomatis dimigrasikan ke PBKDF2 — kecuali password bawaan. (`6cd50e8`)
 - **Password bawaan wajib diganti.** Akun yang masih memakai `admin123` / `unit123` / `review123` langsung ditahan jendela "Wajib Ganti Password Bawaan" setelah login; hanya bisa ganti password atau Keluar. Password bawaan ditolak sebagai password baru, saat tambah akun, dan saat reset oleh admin. (`ba5f5f0`, `6cd50e8`)

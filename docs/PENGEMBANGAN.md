@@ -41,8 +41,7 @@ Lingkungan yang dipakai: Windows, Node 26, React 19, Vite 8, Tailwind v4, Electr
 ## Backlog / ide
 
 Prioritas kira-kira dari atas:
-1. Enkripsi `data.json` dengan `safeStorage`.
-2. Audit trail perubahan risiko.
-3. Backup ke folder lain (jaringan/OneDrive).
-4. Code signing + auto-update installer.
-5. Multi-pengguna bersamaan (butuh server/DB — perubahan arsitektur besar).
+1. Audit trail perubahan risiko.
+2. Backup ke folder lain (jaringan/OneDrive).
+3. Code signing + auto-update installer.
+4. Multi-pengguna bersamaan (butuh server/DB — perubahan arsitektur besar).
