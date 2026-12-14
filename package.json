@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "electron:test": "npm run build && electron .",
     "electron:exe": "npm run build && electron-builder",
-    "lint": "oxlint src electron"
+    "lint": "oxlint src electron",
+    "test": "vitest run"
   },
   "build": {
     "appId": "id.mrmandiri.desktop",
@@ -43,6 +44,7 @@
     "exceljs": "^4.4.0",
     "oxlint": "^1.97.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

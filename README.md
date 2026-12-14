@@ -32,9 +32,9 @@ Data juga tetap disalin ke `localStorage`. Saat file belum ada (pertama kali upd
 - `src/hooks/useAppStorage.js` – muat/simpan data
 - `src/hooks/use*Actions.js`, `useAuth.js`, `usePdfExport.js` – handler per fitur (risiko, checklist, pengaturan, workspace, user, PDF, backup)
 - `src/utils/` – perhitungan risiko & metrik dasbor, impor massal, export Excel
-
-Cek kode: `npm run lint`.
 - `src/constants/defaults.js` – data dan pengaturan bawaan
 - `electron/` – proses utama Electron dan simpan PDF
+
+Cek kode: `npm run lint` dan `npm test` (tes perhitungan risiko, metrik dasbor, impor massal).
 
 Catatan rilis: lihat `release/release note.txt`.
