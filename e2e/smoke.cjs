@@ -594,6 +594,43 @@ async function runTests(win) {
   assert.ok(cfgAfterError.lastError, 'lastError harus terisi saat folder kedua tidak ada');
   console.log('✓ 8. Backup folder kedua: validasi path, Backup sekarang, dan penanganan folder offline lulus');
 
+  // ========================================================================
+  // SKENARIO 9: Folder jaringan tak terjangkau tidak membekukan penyimpanan utama
+  // (akses sinkron ke UNC offline bisa memblokir proses utama ±20 detik)
+  // ========================================================================
+  if (process.platform === 'win32') {
+    const configPath = path.join(tmpUserData, 'config.json');
+    const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    cfg.secondaryBackup = {
+      path: '\\\\10.255.255.1\\mr-mandiri-tidak-ada',
+      lastSuccessAt: null,
+      lastError: null,
+      lastErrorAt: null,
+    };
+    fs.writeFileSync(configPath, JSON.stringify(cfg), 'utf8');
+
+    for (const [i, pic] of ['PIC Uji Jaringan 1', 'PIC Uji Jaringan 2', 'PIC Uji Jaringan 3'].entries()) {
+      const started = Date.now();
+      await evalJS(`
+        const inputs = document.querySelectorAll('main input[type="text"]');
+        window.__e2e.setValue(inputs[2], ${JSON.stringify(pic)});
+        return true;
+      `);
+      await waitFor(
+        () => {
+          const d = readDataJson();
+          const ws = d?.workspaces?.find((w) => w.id === d.activeWorkspaceId);
+          return ws?.profile?.picName === pic;
+        },
+        { timeout: 3000, label: `penyimpanan ke-${i + 1} saat folder jaringan tak terjangkau (maks 3 dtk)` }
+      );
+      assert.ok(Date.now() - started < 3000, 'Penyimpanan utama tidak boleh tertahan backup kedua');
+    }
+    console.log('✓ 9. Folder jaringan tak terjangkau tidak memperlambat penyimpanan data.json');
+  } else {
+    console.log('- 9. Dilewati (khusus Windows/UNC)');
+  }
+
   assert.equal(
     consoleErrors.length,
     0,

@@ -9,7 +9,7 @@ const {
   selectOldBackupFiles,
   validateSecondaryPath,
   getSecondaryBackupTarget,
-  copyBackupAtomicAsync,
+  writeBackupAtomicAsync,
 } = backupUtils;
 
 const tempDirs = [];
@@ -105,18 +105,16 @@ describe('validateSecondaryPath', () => {
   });
 });
 
-describe('copyBackupAtomicAsync', () => {
-  it('menyalin file ke subfolder MR Mandiri Backup dan memangkas file lama', async () => {
+describe('writeBackupAtomicAsync', () => {
+  it('menulis isi ke subfolder MR Mandiri Backup, tanpa sisa .tmp, dan memangkas file lama', async () => {
     const root = makeTmpDir();
-    const src = path.join(root, 'data.json');
-    fs.writeFileSync(src, '{"ok":true}', 'utf8');
 
     const { dir, file } = getSecondaryBackupTarget(root, '2026-01-05');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'data-2026-01-01.json'), '{}', 'utf8');
     fs.writeFileSync(path.join(dir, 'data-2026-01-02.json'), '{}', 'utf8');
 
-    await copyBackupAtomicAsync(src, dir, file, 2);
+    await writeBackupAtomicAsync('{"ok":true}', dir, file, 2);
 
     expect(fs.readFileSync(file, 'utf8')).toBe('{"ok":true}');
     expect(fs.readdirSync(dir).sort()).toEqual([

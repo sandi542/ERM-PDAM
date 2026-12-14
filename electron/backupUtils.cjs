@@ -79,17 +79,19 @@ function getSecondaryBackupTarget(secondaryRoot, dateStr) {
   return { dir, file: path.join(dir, `data-${dateStr}.json`) };
 }
 
-// Salin file backup secara atomik (.tmp lalu rename) dan pangkas agar tersisa 30 terbaru
-async function copyBackupAtomicAsync(
-  sourceFile,
+// Tulis isi backup (dari memori, bukan copyFile dari data.json: di Windows copyFile mengunci
+// sumbernya sehingga penyimpanan data.json gagal EPERM) secara atomik, lalu pangkas ke 30 terbaru
+async function writeBackupAtomicAsync(
+  content,
   targetDir,
   targetFile,
   keepDays = BACKUP_KEEP_DAYS,
   fsp = fs.promises
 ) {
   await fsp.mkdir(targetDir, { recursive: true });
-  const tmp = `${targetFile}.tmp`;
-  await fsp.copyFile(sourceFile, tmp);
+  // Nama .tmp unik agar backup otomatis & "Backup sekarang" yang berjalan bersamaan tidak bentrok
+  const tmp = `${targetFile}.${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}.tmp`;
+  await fsp.writeFile(tmp, content);
   await fsp.rename(tmp, targetFile);
 
   const entries = await fsp.readdir(targetDir);
@@ -106,5 +108,5 @@ module.exports = {
   selectOldBackupFiles,
   validateSecondaryPath,
   getSecondaryBackupTarget,
-  copyBackupAtomicAsync,
+  writeBackupAtomicAsync,
 };

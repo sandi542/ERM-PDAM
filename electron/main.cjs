@@ -6,7 +6,7 @@ const {
   selectOldBackupFiles,
   validateSecondaryPath,
   getSecondaryBackupTarget,
-  copyBackupAtomicAsync,
+  writeBackupAtomicAsync,
 } = require('./backupUtils.cjs');
 
 function createWindow() {
@@ -72,22 +72,37 @@ function saveConfig(config) {
   fs.renameSync(tmp, file);
 }
 
+// Proses utama TIDAK PERNAH menyentuh folder kedua secara sinkron: folder jaringan yang offline
+// bisa membekukan aplikasi ~20 detik. Status disimpan di memori per "path|tanggal".
+const SECONDARY_RETRY_MS = 10 * 60 * 1000;
+let secondaryAttempt = null; // { key, ok, at }
 let secondaryBackupInFlight = false;
 
-async function performSecondaryBackup(sourceFile, dateStr, { overwrite = false } = {}) {
+const secondaryKey = (cfg, dateStr) => `${cfg.secondaryBackup.path}|${dateStr}`;
+
+function shouldRunBackgroundBackup(cfg, dateStr) {
+  const key = secondaryKey(cfg, dateStr);
+  if (!secondaryAttempt || secondaryAttempt.key !== key) {
+    // Setelah aplikasi dibuka ulang: anggap selesai jika config mencatat sukses hari ini
+    const last = cfg.secondaryBackup.lastSuccessAt;
+    const okToday = last && new Date(last).toLocaleDateString('sv-SE') === dateStr;
+    secondaryAttempt = okToday ? { key, ok: true, at: Date.parse(last) } : null;
+  }
+  if (!secondaryAttempt) return true;
+  return !secondaryAttempt.ok && Date.now() - secondaryAttempt.at >= SECONDARY_RETRY_MS;
+}
+
+// content: isi backup (string/Buffer) yang sudah ada di memori. Sumber lokal dibaca SINKRON di
+// proses utama sehingga tidak bisa bertumpuk dengan rename data.json (di Windows, file yang
+// sedang dibaca/disalin async membuat rename gagal EPERM).
+async function performSecondaryBackup(content, dateStr) {
   const cfg = loadConfig();
   const targetRoot = cfg.secondaryBackup.path;
   if (!targetRoot) {
     return { success: false, error: 'Folder backup kedua belum diatur.', config: cfg.secondaryBackup };
   }
-  if (!fs.existsSync(sourceFile)) {
-    return { success: false, error: 'File data.json belum tersedia.', config: cfg.secondaryBackup };
-  }
-
+  const key = secondaryKey(cfg, dateStr);
   const { dir, file } = getSecondaryBackupTarget(targetRoot, dateStr);
-  if (!overwrite && fs.existsSync(file)) {
-    return { success: true, skipped: true, file, config: cfg.secondaryBackup };
-  }
 
   try {
     // Pastikan root folder masih ada & valid (jika flashdisk dicabut / jaringan offline, gagal di sini)
@@ -95,7 +110,8 @@ async function performSecondaryBackup(sourceFile, dateStr, { overwrite = false }
     if (!stat.isDirectory()) {
       throw new Error('Path folder backup kedua bukan folder.');
     }
-    await copyBackupAtomicAsync(sourceFile, dir, file, BACKUP_KEEP_DAYS);
+    await writeBackupAtomicAsync(content, dir, file, BACKUP_KEEP_DAYS);
+    secondaryAttempt = { key, ok: true, at: Date.now() };
     const nextCfg = loadConfig();
     nextCfg.secondaryBackup = {
       ...nextCfg.secondaryBackup,
@@ -106,6 +122,7 @@ async function performSecondaryBackup(sourceFile, dateStr, { overwrite = false }
     saveConfig(nextCfg);
     return { success: true, file, config: nextCfg.secondaryBackup };
   } catch (err) {
+    secondaryAttempt = { key, ok: false, at: Date.now() };
     const nextCfg = loadConfig();
     nextCfg.secondaryBackup = {
       ...nextCfg.secondaryBackup,
@@ -121,18 +138,22 @@ async function performSecondaryBackup(sourceFile, dateStr, { overwrite = false }
   }
 }
 
-function triggerSecondaryBackupBackground(sourceFile, dateStr) {
+// Sekali per hari per folder (sukses), coba ulang paling cepat tiap 10 menit jika gagal.
+// Tidak pernah memblokir atau menggagalkan penyimpanan utama.
+function triggerSecondaryBackupBackground(getContent, dateStr) {
   const cfg = loadConfig();
   if (!cfg.secondaryBackup.path || secondaryBackupInFlight) return;
+  if (!shouldRunBackgroundBackup(cfg, dateStr)) return;
 
-  // Jangan memblokir atau menggagalkan penyimpanan utama
+  let content;
+  try {
+    content = getContent();
+  } catch {
+    return; // gagal membaca sumber lokal: coba lagi pada penyimpanan berikutnya
+  }
   secondaryBackupInFlight = true;
-  setImmediate(async () => {
-    try {
-      await performSecondaryBackup(sourceFile, dateStr, { overwrite: false });
-    } finally {
-      secondaryBackupInFlight = false;
-    }
+  performSecondaryBackup(content, dateStr).finally(() => {
+    secondaryBackupInFlight = false;
   });
 }
 
@@ -145,10 +166,8 @@ function saveDataFile(json) {
   // Backup harian: salinan pertama data hari ini sebelum ditimpa
   const today = new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD waktu lokal
   const dailyBackup = path.join(backupDir, `data-${today}.json`);
-  let createdLocalBackup = false;
   if (fs.existsSync(file) && !fs.existsSync(dailyBackup)) {
     fs.copyFileSync(file, dailyBackup);
-    createdLocalBackup = true;
     const oldFiles = selectOldBackupFiles(fs.readdirSync(backupDir), BACKUP_KEEP_DAYS);
     oldFiles.forEach((f) => fs.unlinkSync(path.join(backupDir, f)));
   }
@@ -158,9 +177,11 @@ function saveDataFile(json) {
   fs.writeFileSync(tmp, json, 'utf8');
   fs.renameSync(tmp, file);
 
-  // Salin ke folder kedua di latar belakang saat backup harian dibuat atau belum tersalin hari ini
-  const sourceForSecondary = createdLocalBackup && fs.existsSync(dailyBackup) ? dailyBackup : file;
-  triggerSecondaryBackupBackground(sourceForSecondary, today);
+  // Folder kedua menerima backup harian (kondisi awal hari); jika belum ada, data yang baru disimpan
+  triggerSecondaryBackupBackground(
+    () => (fs.existsSync(dailyBackup) ? fs.readFileSync(dailyBackup) : json),
+    today
+  );
 }
 
 ipcMain.on('data-load', (event) => {
@@ -247,7 +268,13 @@ ipcMain.handle('secondary-backup-choose', async (event) => {
 ipcMain.handle('secondary-backup-now', async () => {
   const { file } = dataPaths();
   const today = new Date().toLocaleDateString('sv-SE');
-  return performSecondaryBackup(file, today, { overwrite: true });
+  let content;
+  try {
+    content = fs.readFileSync(file); // lokal & sinkron: tidak bertumpuk dengan penyimpanan data.json
+  } catch {
+    return { success: false, error: 'File data.json belum tersedia.', config: loadConfig().secondaryBackup };
+  }
+  return performSecondaryBackup(content, today);
 });
 
 // Handler Simpan PDF Native (tanpa print preview browser)

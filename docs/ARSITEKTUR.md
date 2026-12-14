@@ -27,7 +27,7 @@ Aplikasi manajemen risiko (ERM) offline untuk PDAM/Perumda Air Minum. Satu prose
 | `getSecondaryBackupConfig()` | `secondary-backup-get` | async | Baca `{ path, lastSuccessAt, lastError, lastErrorAt }` dari `config.json` |
 | `chooseSecondaryBackupFolder()` | `secondary-backup-choose` | async | Buka dialog pilih folder, validasi di main, simpan ke `config.json` |
 | `setSecondaryBackupPath(path)` | `secondary-backup-set` | async | Atur/nonaktifkan (`null`) path backup kedua dengan validasi di main |
-| `runSecondaryBackupNow()` | `secondary-backup-now` | async | Salin `data.json` sekarang ke folder kedua (menimpa file hari ini) |
+| `runSecondaryBackupNow()` | `secondary-backup-now` | async | Salin `data.json` sekarang ke folder kedua (menimpa file hari ini, abaikan jeda coba ulang) |
 
 Di `npm run dev` (browser) `window.electronAPI` tidak ada; semua pemanggilan memakai `?.` dan data hanya di `localStorage`.
 
@@ -36,6 +36,10 @@ Di `npm run dev` (browser) `window.electronAPI` tidak ada; semua pemanggilan mem
 - File: `Documents\MR Mandiri\data.json`, tulis atomik (`.tmp` → rename).
 - Backup lokal: `Documents\MR Mandiri\backup\data-YYYY-MM-DD.json`, satu per hari (salinan sebelum simpan pertama hari itu), 30 terbaru dipertahankan.
 - Backup folder kedua (opsional, khusus komputer lokal): konfigurasi disimpan di `app.getPath('userData')/config.json` (`{ secondaryBackup: { path, lastSuccessAt, lastError, lastErrorAt } }`), tidak ikut `data.json`. File disalin atomik ke `<folder>\MR Mandiri Backup\data-YYYY-MM-DD.json` (30 terbaru) secara asynchronous di latar belakang agar tidak menghambat/menggagalkan simpan utama bila folder jaringan/flashdisk offline.
+  - **Aturan wajib**: proses utama tidak boleh mengakses folder kedua secara sinkron (`existsSync`, `statSync`, dst.) saat menyimpan — UNC offline memblokir ±21 detik. Status sukses/gagal disimpan di memori per `path|tanggal`.
+  - Otomatis sekali per hari per folder; jika gagal, dicoba lagi paling cepat 10 menit kemudian (pada penyimpanan berikutnya).
+  - Isi backup dibaca dari disk lokal secara **sinkron** lalu ditulis ke folder kedua dari memori. Jangan `copyFile`/`readFile` async dari `data.json`: di Windows, file yang sedang dibaca membuat rename `data.json` gagal `EPERM`.
+  - Batasan: validasi saat memilih folder masih sinkron (bisa membeku sejenak jika folder jaringan offline). Jika aplikasi ditutup saat backup ke folder jaringan offline sedang berjalan, prosesnya bisa tertahan tak terlihat hingga ±20 detik (data sudah tersimpan).
 - Juga disalin ke `localStorage['mr_mandiri_workspaces_v5']`.
 - Urutan muat: `data.json` → `localStorage` v5 → migrasi dari kunci lama `mr_mandiri_offline_v4` / `_v3` → data bawaan. Sumber rusak dilewati, tidak ditimpa.
 - Sesi login: `localStorage['mr_mandiri_session_v4']` berisi ID user.
