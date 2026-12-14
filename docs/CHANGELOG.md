@@ -1,0 +1,24 @@
+# Log Perubahan
+
+Format: terbaru di atas. Versi aplikasi tetap `2.0.1` (lihat `package.json`) sampai rilis berikutnya; perubahan di bawah "Belum dirilis" belum masuk installer.
+
+## Belum dirilis
+
+### Keamanan
+- **Hash password diganti ke PBKDF2-SHA256** (600.000 iterasi, salt acak 16 byte, Web Crypto). Format tersimpan: `pbkdf2$<iterasi>$<salt hex>$<hash hex>`. Hash lama (cyrb53, non-kriptografis) masih diterima saat login lalu otomatis dimigrasikan ke PBKDF2 — kecuali password bawaan. (`6cd50e8`)
+- **Password bawaan wajib diganti.** Akun yang masih memakai `admin123` / `unit123` / `review123` langsung ditahan jendela "Wajib Ganti Password Bawaan" setelah login; hanya bisa ganti password atau Keluar. Password bawaan ditolak sebagai password baru, saat tambah akun, dan saat reset oleh admin. (`ba5f5f0`, `6cd50e8`)
+
+### Fitur
+- **Data disimpan ke file**, bukan hanya `localStorage`: `Documents\MR Mandiri\data.json`, ditulis atomik (file `.tmp` lalu rename). Backup harian `backup\data-YYYY-MM-DD.json`, disimpan 30 hari terakhir. Data lama dari `localStorage` otomatis dipindah ke file saat pertama kali dibuka. (`30bfe66`)
+
+### Struktur kode
+- `App.jsx` dipecah dari ~1400 menjadi ~510 baris: logika dipindah ke hooks di `src/hooks/` (`useAuth`, `useRiskActions`, `useSettingsActions`, dst.), perhitungan dasbor ke `src/utils/metrics.js`. (`c5409c3`)
+- `SettingsView.jsx` dipecah menjadi sub-tab di `src/components/views/settings/`. Akibatnya: isian form yang belum disimpan di Pengaturan ter-reset saat pindah sub-tab. (`c5409c3`)
+- Tes Vitest (`npm test`) untuk perhitungan risiko, metrik dasbor, impor massal, dan hash password. (`4b15726`, `6cd50e8`)
+- Lint oxlint (`npm run lint`). (`03fd674`)
+
+### Bersih-bersih
+- Repo git dibuat, `release/` dan `dist/` di-ignore, aset template Vite yang tidak dipakai dihapus, dependensi build dipindah ke `devDependencies`. (`03fd674`)
+
+## 2.0.1
+Versi awal saat repo dibuat. Catatan rilis lama ada di `release/release note.txt` (folder `release/` tidak masuk git).

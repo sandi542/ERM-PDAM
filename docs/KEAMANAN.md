@@ -1,0 +1,44 @@
+# Keamanan, Login & Hak Akses
+
+## Model ancaman (jujur)
+
+Aplikasi berjalan lokal tanpa server. Login dan peran adalah **pembatasan di UI (soft RBAC)**: siapa pun yang bisa membuka `Documents\MR Mandiri\data.json` atau DevTools bisa membaca/mengubah data dan mengganti ID sesi. Yang dilindungi: password tidak tersimpan dalam bentuk yang mudah ditebak, dan pengguna biasa tidak bisa melakukan hal di luar perannya lewat UI.
+
+## Password
+
+- Disimpan sebagai `pbkdf2$600000$<salt 16 byte hex>$<hash 32 byte hex>` (PBKDF2-SHA256, Web Crypto) — `src/utils/auth.js`.
+- `verifyPassword(plain, stored)` menerima juga **hash lama** (cyrb53 `hashPasswordLocal`, tanpa prefix). Saat login berhasil dengan hash lama, hash otomatis diganti PBKDF2 (`useAuth.login`).
+- **Pengecualian**: password bawaan (`admin123`, `unit123`, `review123`) tetap disimpan dengan hash lama, karena deteksi "wajib ganti" membandingkan dengan hash lama (`isDefaultPasswordHash` di `defaults.js`). Jangan ubah `DEFAULT_USERS` ke PBKDF2 tanpa mengganti mekanisme deteksi ini.
+- Password bawaan ditolak sebagai password baru di semua jalur (ganti sendiri, tambah akun, reset admin).
+- Minimal panjang password: 4 karakter.
+- Login, tambah akun, reset dan ganti password bersifat **async** (hashing ~ratusan ms); pemanggil harus `await` hasilnya.
+
+## Akun bawaan
+
+| Username | Password | Peran |
+|---|---|---|
+| admin | admin123 | Admin |
+| unit_ops | unit123 | Unit (Bagian Operasional/Teknis) |
+| reviewer | review123 | Reviewer |
+
+Wajib diganti saat login pertama.
+
+## Peran (`useAuth` → `permissions`)
+
+| Hak | Admin | Unit | Reviewer |
+|---|---|---|---|
+| Ubah profil, kelola item checklist, Pengaturan, backup/restore | ✓ | – | – |
+| Isi status checklist | ✓ | ✓ | – |
+| Tambah risiko | ✓ | ✓ | – |
+| Ubah/hapus risiko, progres RTP | ✓ | hanya risiko dengan `pic` = unitnya (atau semua jika unit "Semua Unit") | – |
+| Catatan reviu | ✓ | – | ✓ |
+| Lihat semua data | ✓ | ✓ | ✓ |
+
+Aturan tambahan: tidak bisa menghapus akun sendiri; minimal satu admin harus ada.
+
+## Belum ditangani
+
+- `data.json` tidak dienkripsi (opsi: `safeStorage` Electron).
+- Tidak ada audit trail (siapa mengubah apa).
+- Tidak ada pembatasan percobaan login.
+- Repo GitHub sebaiknya **private** (berisi password bawaan dan email penulis commit).

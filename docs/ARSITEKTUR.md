@@ -1,0 +1,82 @@
+# Arsitektur & Model Data
+
+## Gambaran umum
+
+Aplikasi manajemen risiko (ERM) offline untuk PDAM/Perumda Air Minum. Satu proses renderer React (Vite) di dalam Electron; tidak ada server atau database. Semua data ada di satu objek JSON yang disimpan ke file.
+
+| Lapisan | Lokasi | Isi |
+|---|---|---|
+| Proses utama Electron | `electron/main.cjs` | Jendela, simpan/muat `data.json`, backup harian, simpan PDF |
+| Jembatan | `electron/preload.cjs` | `window.electronAPI` (contextIsolation aktif, nodeIntegration mati) |
+| State & penyimpanan | `src/hooks/useAppStorage.js` | Muat data awal, autosave debounce 250 ms, flush saat jendela ditutup |
+| Logika fitur | `src/hooks/use*.js` | Handler per fitur; dipanggil dari `App.jsx` |
+| Perhitungan murni | `src/utils/` | Skor/level risiko, kode risiko, metrik dasbor, impor CSV, Excel, hash password |
+| Tampilan | `src/components/` | `auth`, `layout`, `modals`, `print`, `views` (+ `views/settings/`) |
+| Bawaan | `src/constants/defaults.js` | Pengaturan, akun, risiko & checklist contoh, kunci storage |
+
+`App.jsx` hanya merangkai hooks dan komponen; tambahkan logika baru di hook/utils, bukan di `App.jsx`.
+
+## API Electron (`window.electronAPI`)
+
+| Fungsi | Kanal IPC | Jenis | Keterangan |
+|---|---|---|---|
+| `loadData()` | `data-load` | sync | Isi `data.json` sebagai teks, atau `null` |
+| `saveData(json)` | `data-save` | async | `{ success, error }`; validasi string non-kosong & JSON valid |
+| `saveDataSync(json)` | `data-save-sync` | sync | Dipakai saat `beforeunload` |
+| `savePdf(opts)` | `save-pdf` | async | Cetak halaman ke PDF lewat dialog simpan |
+
+Di `npm run dev` (browser) `window.electronAPI` tidak ada; semua pemanggilan memakai `?.` dan data hanya di `localStorage`.
+
+## Penyimpanan
+
+- File: `Documents\MR Mandiri\data.json`, tulis atomik (`.tmp` → rename).
+- Backup: `Documents\MR Mandiri\backup\data-YYYY-MM-DD.json`, satu per hari (salinan sebelum simpan pertama hari itu), 30 terbaru dipertahankan.
+- Juga disalin ke `localStorage['mr_mandiri_workspaces_v5']`.
+- Urutan muat: `data.json` → `localStorage` v5 → migrasi dari kunci lama `mr_mandiri_offline_v4` / `_v3` → data bawaan. Sumber rusak dilewati, tidak ditimpa.
+- Sesi login: `localStorage['mr_mandiri_session_v4']` berisi ID user.
+
+## Skema `data.json`
+
+```jsonc
+{
+  "workspaces": [Workspace],     // satu workspace = satu entitas/periode
+  "activeWorkspaceId": "ws-default",
+  "users": [User]
+}
+```
+
+**Workspace**: `{ id, createdAt, profile, settings, checklists, risks }`
+
+**profile**: `{ entityName, period, picName, strategicObjectives: string[] }`
+
+**settings** (selalu lewat `normalizeSettings()` saat dimuat):
+- `preset`: `'impact_weighted'` | `'standard'`
+- `matrix`: 5×5 angka, `matrix[prob-1][impact-1]` = skor
+- `thresholds`: `{ lowMax, mediumMax, highMax }` — skor ≤ lowMax = rendah, dst.; > highMax = sangat tinggi
+- `levelLabels`: `{ low, medium, high, veryHigh }`
+- `riskAppetite`: angka skor batas selera risiko
+- `probabilityScale`, `impactScale`: `[{ level 1–5, label, desc }]`
+- `categories`: `[{ name, code }]`; `units`: string[]
+- `riskCodeConfig`: `{ prefix, separator, includeCategoryCode, numberingMode: 'per_category'|'global' }` → contoh `R-OPR-01`
+- `checklistWeights`: `{ "Ada": 100, "Proses": 50, "Belum Ada": 0 }`
+
+**Risk**:
+`{ id, code, objective, category, statement, cause, impact, inherentProb, inherentImpact, existingControl, rtp, pic, deadline (YYYY-MM-DD), residualProb, residualImpact, rtpStatus, rtpEvidence, reviewNotes, actualResidualProb?, actualResidualImpact?, lossEvents?: [LossEvent] }`
+- `pic` = nama unit (dipakai untuk hak akses peran Unit).
+- Skala prob/impact 1–5.
+
+**LossEvent**: `{ id, date, description, financialLoss (Rp, angka), nonFinancialImpact, actionTaken }`
+
+**Checklist**: `{ id, itemName, status: 'Ada'|'Proses'|'Belum Ada', docReference, notes }`
+
+**User**: `{ id, username, passwordHash, fullName, role: 'admin'|'unit'|'reviewer', unit }` — lihat [KEAMANAN.md](KEAMANAN.md).
+
+ID dibuat dengan pola `<prefix>-${Date.now()}` (`usr-`, `lev-`, `rsk-`, …).
+
+## Perhitungan inti (`src/utils/riskHelpers.js`, `metrics.js`)
+
+- `getMatrixScore(matrix, prob, impact)` – skor dari matriks; fallback `prob × impact`.
+- `getRiskLevel(score, thresholds, labels)` – level & warna.
+- `generateNextRiskCode(...)` – kode risiko berikutnya sesuai `riskCodeConfig`.
+- `getDeadlineStatus(deadline, rtpStatus)` – status tenggat RTP.
+- `computeMetrics(risks, checklists, settings)` – semua angka dasbor (fungsi murni, ada tesnya).

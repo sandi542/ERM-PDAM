@@ -37,4 +37,6 @@ Data juga tetap disalin ke `localStorage`. Saat file belum ada (pertama kali upd
 
 Cek kode: `npm run lint` dan `npm test` (tes perhitungan risiko, metrik dasbor, impor massal).
 
+Dokumentasi lanjutan (arsitektur, skema data, keamanan, konvensi, log perubahan): folder `docs/`. Petunjuk untuk AI agent: `AGENTS.md`.
+
 Catatan rilis: lihat `release/release note.txt`.
