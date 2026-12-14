@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { SESSION_KEY } from '../constants/defaults';
+import { SESSION_KEY, isDefaultPasswordHash } from '../constants/defaults';
 import { hashPasswordLocal } from '../utils/auth';
 
 // Sesi login lokal, hak akses berbasis peran (RBAC), dan manajemen pengguna
@@ -17,6 +17,8 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
     () => users.find((u) => u.id === currentUserId) || null,
     [users, currentUserId]
   );
+
+  const mustChangePassword = !!currentUser && isDefaultPasswordHash(currentUser.passwordHash);
 
   const permissions = useMemo(() => {
     const role = currentUser?.role;
@@ -145,6 +147,10 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
       showToast('Password baru minimal 4 karakter.', 'error');
       return false;
     }
+    if (isDefaultPasswordHash(hashPasswordLocal(form.newPassword))) {
+      showToast('Password baru tidak boleh sama dengan password bawaan.', 'error');
+      return false;
+    }
     if (form.newPassword !== form.confirmPassword) {
       showToast('Konfirmasi password baru tidak cocok.', 'error');
       return false;
@@ -162,6 +168,7 @@ export function useAuth({ users, setUsers, showToast, setConfirmDialog }) {
 
   return {
     currentUser,
+    mustChangePassword,
     permissions,
     loginError,
     setSession,

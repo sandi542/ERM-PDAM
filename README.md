@@ -17,7 +17,7 @@ npm run electron:exe   # build installer Windows ke folder release/
 |----------|-------------|----------|
 | admin    | admin123    | Admin    |
 
-Akun bawaan lain ada di `src/constants/defaults.js`. Segera ganti password setelah login pertama.
+Akun bawaan lain ada di `src/constants/defaults.js`. Akun yang masih memakai password bawaan wajib menggantinya saat login.
 
 ## Penyimpanan data
 

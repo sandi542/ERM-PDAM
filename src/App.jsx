@@ -59,6 +59,7 @@ export default function App() {
 
   const {
     currentUser,
+    mustChangePassword,
     permissions,
     loginError,
     setSession,
@@ -496,10 +497,11 @@ export default function App() {
         onClose={() => setResetPwdTarget(null)}
       />
 
-      {selfPwdModalOpen && (
+      {(selfPwdModalOpen || mustChangePassword) && (
         <SelfPasswordModal
+          forced={mustChangePassword}
           onSave={handleSelfChangePassword}
-          onClose={() => setSelfPwdModalOpen(false)}
+          onClose={mustChangePassword ? handleLogout : () => setSelfPwdModalOpen(false)}
         />
       )}
 

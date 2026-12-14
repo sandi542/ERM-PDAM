@@ -34,6 +34,11 @@ export const ROLE_META = {
   },
 };
 
+// Password bawaan wajib diganti saat login (juga jika admin me-reset ke salah satunya)
+const DEFAULT_PASSWORDS = ['admin123', 'unit123', 'review123'];
+const DEFAULT_PASSWORD_HASHES = new Set(DEFAULT_PASSWORDS.map(hashPasswordLocal));
+export const isDefaultPasswordHash = (hash) => DEFAULT_PASSWORD_HASHES.has(hash);
+
 export const DEFAULT_USERS = [
   {
     id: 'usr-admin',

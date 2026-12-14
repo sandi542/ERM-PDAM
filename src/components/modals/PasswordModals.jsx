@@ -55,7 +55,8 @@ export function ResetPasswordModal({ targetUser, onSave, onClose }) {
   );
 }
 
-export function SelfPasswordModal({ onSave, onClose }) {
+// forced: password masih bawaan, modal tak bisa ditutup kecuali Keluar (onClose = logout)
+export function SelfPasswordModal({ onSave, onClose, forced = false }) {
   const [form, setForm] = useState({
     oldPassword: '',
     newPassword: '',
@@ -67,7 +68,7 @@ export function SelfPasswordModal({ onSave, onClose }) {
     const ok = onSave(form);
     if (ok) {
       setForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
-      onClose();
+      if (!forced) onClose();
     }
   };
 
@@ -80,16 +81,23 @@ export function SelfPasswordModal({ onSave, onClose }) {
         <div className="flex items-center justify-between">
           <h4 className="font-semibold text-[var(--text-primary)] text-sm flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-[var(--accent-emerald)]" />
-            <span>Ubah Password Saya</span>
+            <span>{forced ? 'Wajib Ganti Password Bawaan' : 'Ubah Password Saya'}</span>
           </h4>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {!forced && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
+        {forced && (
+          <p className="text-xs text-[var(--text-secondary)]">
+            Akun ini masih memakai password bawaan. Ganti password untuk melanjutkan.
+          </p>
+        )}
         <div className="space-y-3">
           <div>
             <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
@@ -137,7 +145,7 @@ export function SelfPasswordModal({ onSave, onClose }) {
             onClick={onClose}
             className="px-3.5 py-2 text-xs font-medium ui-btn-secondary"
           >
-            Batal
+            {forced ? 'Keluar' : 'Batal'}
           </button>
           <button type="submit" className="px-4 py-2 text-xs font-medium ui-btn-primary">
             Simpan Password
