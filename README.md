@@ -21,7 +21,9 @@ Akun bawaan lain ada di `src/constants/defaults.js`. Segera ganti password setel
 
 ## Penyimpanan data
 
-Data disimpan di `localStorage` Electron pada komputer pengguna. Gunakan menu backup JSON secara berkala; menghapus data aplikasi akan menghapus semua data risiko.
+Di aplikasi desktop, data tersimpan otomatis ke `Documents\MR Mandiri\data.json`. Setiap hari salinan pertama disimpan ke `Documents\MR Mandiri\backup\data-YYYY-MM-DD.json` (30 hari terakhir). Untuk memulihkan, salin file backup menjadi `data.json` saat aplikasi tertutup.
+
+Data juga tetap disalin ke `localStorage`. Saat file belum ada (pertama kali update dari versi lama), data lama dari `localStorage` dipakai lalu otomatis ditulis ke file. Pada `npm run dev` (browser) hanya `localStorage` yang dipakai.
 
 ## Struktur
 

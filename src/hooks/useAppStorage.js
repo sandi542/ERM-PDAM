@@ -11,27 +11,39 @@ import {
 } from '../constants/defaults';
 import { normalizeSettings } from '../utils/riskHelpers';
 
+// Urutan sumber: file data.json (Electron), lalu localStorage (mode browser / data lama).
+// Jika file rusak, lanjut ke localStorage agar data tidak tertimpa data bawaan.
+function readSavedState() {
+  const sources = [window.electronAPI?.loadData?.(), localStorage.getItem(WORKSPACES_STORAGE_KEY)];
+  for (const raw of sources) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.workspaces) && parsed.workspaces.length > 0) return parsed;
+    } catch {
+      // sumber kosong atau rusak, coba sumber berikutnya
+    }
+  }
+  return null;
+}
+
 function loadInitialAppState() {
   try {
-    const v5Raw = localStorage.getItem(WORKSPACES_STORAGE_KEY);
-    if (v5Raw) {
-      const parsed = JSON.parse(v5Raw);
-      if (Array.isArray(parsed.workspaces) && parsed.workspaces.length > 0) {
-        return {
-          workspaces: parsed.workspaces.map((ws) => ({
-            ...ws,
-            profile: ws.profile || DEFAULT_PROFILE,
-            settings: normalizeSettings(ws.settings),
-            checklists: Array.isArray(ws.checklists) ? ws.checklists : DEFAULT_CHECKLISTS,
-            risks: Array.isArray(ws.risks) ? ws.risks : [],
-          })),
-          activeWorkspaceId: parsed.activeWorkspaceId || parsed.workspaces[0].id,
-          users:
-            Array.isArray(parsed.users) && parsed.users.length > 0
-              ? parsed.users
-              : DEFAULT_USERS,
-        };
-      }
+    const parsed = readSavedState();
+    if (parsed) {
+      return {
+        workspaces: parsed.workspaces.map((ws) => ({
+          ...ws,
+          profile: ws.profile || DEFAULT_PROFILE,
+          settings: normalizeSettings(ws.settings),
+          checklists: Array.isArray(ws.checklists) ? ws.checklists : DEFAULT_CHECKLISTS,
+          risks: Array.isArray(ws.risks) ? ws.risks : [],
+        })),
+        activeWorkspaceId: parsed.activeWorkspaceId || parsed.workspaces[0].id,
+        users:
+          Array.isArray(parsed.users) && parsed.users.length > 0
+            ? parsed.users
+            : DEFAULT_USERS,
+      };
     }
 
     // Migrasi otomatis dari penyimpanan v4 / v3 agar data lama tidak hilang
@@ -92,11 +104,12 @@ export function useAppStorage() {
   // Simpan otomatis ke localStorage dengan debounce 250ms agar input tidak lag
   useEffect(() => {
     const timer = setTimeout(() => {
+      const json = JSON.stringify({ workspaces, activeWorkspaceId, users });
+      window.electronAPI?.saveData(json).then((res) => {
+        if (!res.success) console.error('Gagal menyimpan ke file data:', res.error);
+      });
       try {
-        localStorage.setItem(
-          WORKSPACES_STORAGE_KEY,
-          JSON.stringify({ workspaces, activeWorkspaceId, users })
-        );
+        localStorage.setItem(WORKSPACES_STORAGE_KEY, json);
       } catch (err) {
         console.error('Gagal menyimpan ke localStorage:', err);
       }
@@ -108,8 +121,10 @@ export function useAppStorage() {
   // Pastikan perubahan terakhir langsung tersimpan sebelum jendela ditutup
   useEffect(() => {
     const flush = () => {
+      const json = JSON.stringify(latestRef.current);
+      window.electronAPI?.saveDataSync(json);
       try {
-        localStorage.setItem(WORKSPACES_STORAGE_KEY, JSON.stringify(latestRef.current));
+        localStorage.setItem(WORKSPACES_STORAGE_KEY, json);
       } catch {
         // abaikan error storage saat unload
       }
