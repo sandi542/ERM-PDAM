@@ -27,9 +27,13 @@ Data juga tetap disalin ke `localStorage`. Saat file belum ada (pertama kali upd
 
 ## Struktur
 
-- `src/components/` – tampilan (auth, layout, modals, print, views)
+- `src/App.jsx` – susunan halaman; logika ada di hooks
+- `src/components/` – tampilan (auth, layout, modals, print, views; sub-tab Pengaturan di `views/settings/`)
 - `src/hooks/useAppStorage.js` – muat/simpan data
-- `src/utils/` – perhitungan risiko, impor massal, export Excel
+- `src/hooks/use*Actions.js`, `useAuth.js`, `usePdfExport.js` – handler per fitur (risiko, checklist, pengaturan, workspace, user, PDF, backup)
+- `src/utils/` – perhitungan risiko & metrik dasbor, impor massal, export Excel
+
+Cek kode: `npm run lint`.
 - `src/constants/defaults.js` – data dan pengaturan bawaan
 - `electron/` – proses utama Electron dan simpan PDF
 
