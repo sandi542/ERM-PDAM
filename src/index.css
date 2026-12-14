@@ -126,6 +126,10 @@
 .ui-btn-primary:hover:not(:disabled) {
   background-color: var(--primary-hover);
 }
+.ui-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
 
 .ui-btn-secondary {
   background-color: var(--bg-surface);

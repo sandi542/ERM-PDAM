@@ -40,11 +40,10 @@ Lingkungan yang dipakai: Windows, Node 26, React 19, Vite 8, Tailwind v4, Electr
 ## Backlog / ide
 
 Prioritas kira-kira dari atas:
-1. Kunci tombol saat proses hashing (cegah klik ganda di login/ganti password).
-2. Panjang minimal password lebih dari 4.
-3. Tes E2E Electron di repo (smoke test menu + simpan data).
-4. Enkripsi `data.json` dengan `safeStorage`.
-5. Audit trail perubahan risiko.
-6. Backup ke folder lain (jaringan/OneDrive).
-7. Code signing + auto-update installer.
-8. Multi-pengguna bersamaan (butuh server/DB — perubahan arsitektur besar).
+1. Panjang minimal password lebih dari 4.
+2. Tes E2E Electron di repo (smoke test menu + simpan data).
+3. Enkripsi `data.json` dengan `safeStorage`.
+4. Audit trail perubahan risiko.
+5. Backup ke folder lain (jaringan/OneDrive).
+6. Code signing + auto-update installer.
+7. Multi-pengguna bersamaan (butuh server/DB — perubahan arsitektur besar).

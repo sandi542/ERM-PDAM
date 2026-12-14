@@ -11,7 +11,7 @@ Aplikasi berjalan lokal tanpa server. Login dan peran adalah **pembatasan di UI 
 - **Pengecualian**: password bawaan (`admin123`, `unit123`, `review123`) tetap disimpan dengan hash lama, karena deteksi "wajib ganti" membandingkan dengan hash lama (`isDefaultPasswordHash` di `defaults.js`). Jangan ubah `DEFAULT_USERS` ke PBKDF2 tanpa mengganti mekanisme deteksi ini.
 - Password bawaan ditolak sebagai password baru di semua jalur (ganti sendiri, tambah akun, reset admin).
 - Minimal panjang password: 4 karakter.
-- Login, tambah akun, reset dan ganti password bersifat **async** (hashing ~ratusan ms); pemanggil harus `await` hasilnya.
+- Login, tambah akun, reset dan ganti password bersifat **async** (hashing ~ratusan ms); pemanggil harus `await` hasilnya. Form-nya memakai `useBusy` untuk mengunci tombol selama proses.
 
 ## Akun bawaan
 

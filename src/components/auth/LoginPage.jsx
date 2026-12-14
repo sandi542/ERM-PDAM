@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useBusy } from '../../hooks/useBusy';
 import {
   ShieldCheck,
   WifiOff,
@@ -18,10 +19,11 @@ export default function LoginPage({ entityName, onLogin, error }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [busy, runBusy] = useBusy();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const ok = await onLogin(username, password);
+    const ok = await runBusy(() => onLogin(username, password));
     if (ok) {
       setPassword('');
     }
@@ -134,9 +136,10 @@ export default function LoginPage({ entityName, onLogin, error }) {
 
           <button
             type="submit"
+            disabled={busy}
             className="w-full py-2.5 text-sm font-medium ui-btn-primary shadow-xs cursor-pointer"
           >
-            Masuk ke Aplikasi
+            {busy ? 'Memproses…' : 'Masuk ke Aplikasi'}
           </button>
         </form>
       </div>

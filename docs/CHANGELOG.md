@@ -9,6 +9,7 @@ Format: terbaru di atas. Versi aplikasi tetap `2.0.1` (lihat `package.json`) sam
 - **Password bawaan wajib diganti.** Akun yang masih memakai `admin123` / `unit123` / `review123` langsung ditahan jendela "Wajib Ganti Password Bawaan" setelah login; hanya bisa ganti password atau Keluar. Password bawaan ditolak sebagai password baru, saat tambah akun, dan saat reset oleh admin. (`ba5f5f0`, `6cd50e8`)
 
 ### Fitur
+- Tombol login, tambah akun, reset dan ganti password dikunci ("Memproses…") selama hashing, mencegah klik ganda. Hook `src/hooks/useBusy.js`.
 - **Data disimpan ke file**, bukan hanya `localStorage`: `Documents\MR Mandiri\data.json`, ditulis atomik (file `.tmp` lalu rename). Backup harian `backup\data-YYYY-MM-DD.json`, disimpan 30 hari terakhir. Data lama dari `localStorage` otomatis dipindah ke file saat pertama kali dibuka. (`30bfe66`)
 
 ### Struktur kode

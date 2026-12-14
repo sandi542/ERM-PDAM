@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { KeyRound, X } from 'lucide-react';
+import { useBusy } from '../../hooks/useBusy';
 
 export function ResetPasswordModal({ targetUser, onSave, onClose }) {
   const [newPassword, setNewPassword] = useState('');
+  const [busy, runBusy] = useBusy();
 
   if (!targetUser) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const ok = await onSave(targetUser, newPassword);
+    const ok = await runBusy(() => onSave(targetUser, newPassword));
     if (ok) {
       setNewPassword('');
       onClose();
@@ -46,8 +48,12 @@ export function ResetPasswordModal({ targetUser, onSave, onClose }) {
           >
             Batal
           </button>
-          <button type="submit" className="px-3.5 py-2 text-xs font-medium ui-btn-primary">
-            Simpan Password
+          <button
+            type="submit"
+            disabled={busy}
+            className="px-3.5 py-2 text-xs font-medium ui-btn-primary"
+          >
+            {busy ? 'Memproses…' : 'Simpan Password'}
           </button>
         </div>
       </form>
@@ -62,10 +68,11 @@ export function SelfPasswordModal({ onSave, onClose, forced = false }) {
     newPassword: '',
     confirmPassword: '',
   });
+  const [busy, runBusy] = useBusy();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const ok = await onSave(form);
+    const ok = await runBusy(() => onSave(form));
     if (ok) {
       setForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
       if (!forced) onClose();
@@ -147,8 +154,12 @@ export function SelfPasswordModal({ onSave, onClose, forced = false }) {
           >
             {forced ? 'Keluar' : 'Batal'}
           </button>
-          <button type="submit" className="px-4 py-2 text-xs font-medium ui-btn-primary">
-            Simpan Password
+          <button
+            type="submit"
+            disabled={busy}
+            className="px-4 py-2 text-xs font-medium ui-btn-primary"
+          >
+            {busy ? 'Memproses…' : 'Simpan Password'}
           </button>
         </div>
       </form>

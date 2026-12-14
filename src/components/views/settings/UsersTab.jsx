@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { KeyRound, Trash2, UserPlus } from 'lucide-react';
+import { useBusy } from '../../../hooks/useBusy';
 import { DEFAULT_UNITS, ROLE_META } from '../../../constants/defaults';
 
 export default function UsersTab({
@@ -18,9 +19,11 @@ export default function UsersTab({
     unit: settings.units?.[0] || DEFAULT_UNITS[0],
   });
 
+  const [busy, runBusy] = useBusy();
+
   const handleUserSubmit = async (e) => {
     e.preventDefault();
-    const ok = await onAddUser(newUserForm);
+    const ok = await runBusy(() => onAddUser(newUserForm));
     if (ok) {
       setNewUserForm({
         fullName: '',
@@ -127,9 +130,10 @@ export default function UsersTab({
 
           <button
             type="submit"
+            disabled={busy}
             className="w-full py-2 text-xs font-medium ui-btn-primary shadow-xs"
           >
-            Simpan Akun Baru
+            {busy ? 'Memproses…' : 'Simpan Akun Baru'}
           </button>
         </form>
       </div>
